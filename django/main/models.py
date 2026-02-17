@@ -1,4 +1,5 @@
 from django.db import models
+from django.contrib.auth.models import User
 
 
 class Order(models.Model):
@@ -44,3 +45,21 @@ class OrderItem(models.Model):
 
     def __str__(self):
         return f"{self.order_id} - {self.item.item_id} x {self.quantity}"
+
+class Ticket(models.Model):
+
+    class Status(models.TextChoices):
+        OPEN = "OPEN", "Open"
+        IN_PROGRESS = "IN_PROGRESS", "In Progress"
+        CLOSED = "CLOSED", "Closed"
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="tickets", null=True, blank=True)
+    order_item = models.ForeignKey(OrderItem, on_delete=models.CASCADE, related_name="tickets", null=True, blank=True)
+    description = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.OPEN)
+
+
+    def __str__(self):
+        return f"Ticket {self.id} - {self.description} - {self.status}"
