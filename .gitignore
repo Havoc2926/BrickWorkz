@@ -1,0 +1,17 @@
+/.env
+
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Django local artifacts
+django/db.sqlite3
+
+# Frontend build/deps
+design_project_nuxt/node_modules/
+design_project_nuxt/.nuxt/
+design_project_nuxt/.output/
+
+# IDE
+.idea/

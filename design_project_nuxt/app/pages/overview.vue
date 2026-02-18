@@ -1,8 +1,9 @@
 <script setup lang="ts">
 const config = useRuntimeConfig()
+const apiBase = process.server ? config.apiBaseInternal : config.public.apiBase
 
 const { data, pending, error, refresh } = await useFetch(
-  `${config.public.apiBase}/api/orders/?limit=200`
+  `${apiBase}/api/orders/?limit=200`
 )
 
 const orders = computed(() => data.value?.orders ?? [])
