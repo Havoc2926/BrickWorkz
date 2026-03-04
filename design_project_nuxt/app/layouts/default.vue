@@ -17,7 +17,7 @@ const sidebarCollapsed = ref(false)
           aria-label="Toggle sidebar"
           @click="sidebarCollapsed = !sidebarCollapsed"
         >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
             <!-- Left arrow when expanded (collapse), right when collapsed (expand) -->
             <path v-if="!sidebarCollapsed" d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12l4.58-4.59z" fill="currentColor" />
             <path v-else d="M8.59 16.59L10 18l6-6-6-6-1.41 1.41L13.17 12l-4.58 4.59z" fill="currentColor" />
@@ -26,15 +26,15 @@ const sidebarCollapsed = ref(false)
       </div>
 
       <nav class="sidebar-nav">
-        <NuxtLink to="/overview" class="nav-item" :class="{ active: route.path === '/overview' }">
-          <svg class="nav-icon nav-icon-star" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.6-6.3 4.6 2.3-7-6-4.6h7.6L12 2z" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linejoin="round" />
+        <NuxtLink to="/overview" class="nav-item" style="color:#ffffff;text-decoration:none;" :class="{ active: route.path === '/overview' }">
+          <svg class="nav-icon nav-icon-star" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.6-6.3 4.6 2.3-7-6-4.6h7.6L12 2z" stroke="#ffffff" stroke-width="1.5" fill="none" stroke-linejoin="round" />
           </svg>
           <span class="nav-label">Orders overview</span>
         </NuxtLink>
-        <NuxtLink to="/my-orders" class="nav-item" :class="{ active: route.path === '/my-orders' }">
-          <svg class="nav-icon nav-icon-star" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.6-6.3 4.6 2.3-7-6-4.6h7.6L12 2z" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linejoin="round" />
+        <NuxtLink to="/my-orders" class="nav-item" style="color:#ffffff;text-decoration:none;" :class="{ active: route.path === '/my-orders' }">
+          <svg class="nav-icon nav-icon-star" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.6-6.3 4.6 2.3-7-6-4.6h7.6L12 2z" stroke="#ffffff" stroke-width="1.5" fill="none" stroke-linejoin="round" />
           </svg>
           <span class="nav-label">My orders</span>
         </NuxtLink>
