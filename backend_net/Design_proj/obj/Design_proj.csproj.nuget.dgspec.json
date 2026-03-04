@@ -1,24 +1,20 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\Rian Sood\\RiderProjects\\Design_proj\\Design_proj\\Design_proj.csproj": {}
+    "C:\\Users\\Mara Teodorescu\\RiderProjects\\designproject-1\\backend_net\\Design_proj\\Design_proj.csproj": {}
   },
   "projects": {
-    "C:\\Users\\Rian Sood\\RiderProjects\\Design_proj\\Design_proj\\Design_proj.csproj": {
+    "C:\\Users\\Mara Teodorescu\\RiderProjects\\designproject-1\\backend_net\\Design_proj\\Design_proj.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\Rian Sood\\RiderProjects\\Design_proj\\Design_proj\\Design_proj.csproj",
+        "projectUniqueName": "C:\\Users\\Mara Teodorescu\\RiderProjects\\designproject-1\\backend_net\\Design_proj\\Design_proj.csproj",
         "projectName": "Design_proj",
-        "projectPath": "C:\\Users\\Rian Sood\\RiderProjects\\Design_proj\\Design_proj\\Design_proj.csproj",
-        "packagesPath": "C:\\Users\\Rian Sood\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\Rian Sood\\RiderProjects\\Design_proj\\Design_proj\\obj\\",
+        "projectPath": "C:\\Users\\Mara Teodorescu\\RiderProjects\\designproject-1\\backend_net\\Design_proj\\Design_proj.csproj",
+        "packagesPath": "C:\\Users\\Mara Teodorescu\\.nuget\\packages\\",
+        "outputPath": "C:\\Users\\Mara Teodorescu\\RiderProjects\\designproject-1\\backend_net\\Design_proj\\obj\\",
         "projectStyle": "PackageReference",
-        "fallbackFolders": [
-          "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
-        ],
         "configFilePaths": [
-          "C:\\Users\\Rian Sood\\AppData\\Roaming\\NuGet\\NuGet.Config",
-          "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.FallbackLocation.config",
+          "C:\\Users\\Mara Teodorescu\\AppData\\Roaming\\NuGet\\NuGet.Config",
           "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
         ],
         "originalTargetFrameworks": [
@@ -44,7 +40,7 @@
           "auditLevel": "low",
           "auditMode": "direct"
         },
-        "SdkAnalysisLevel": "10.0.100"
+        "SdkAnalysisLevel": "9.0.300"
       },
       "frameworks": {
         "net9.0": {
@@ -90,7 +86,7 @@
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.103/PortableRuntimeIdentifierGraph.json"
+          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\9.0.311/PortableRuntimeIdentifierGraph.json"
         }
       }
     }
