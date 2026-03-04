@@ -82,6 +82,15 @@ const openOrderCount = computed(() =>
 )
 
 const searchQuery = ref('')
+const isCreateOrderModalOpen = ref(false)
+
+function openCreateOrderModal() {
+  isCreateOrderModalOpen.value = true
+}
+
+function closeCreateOrderModal() {
+  isCreateOrderModalOpen.value = false
+}
 const filteredRows = computed(() => {
   const q = searchQuery.value?.toLowerCase().trim() ?? ''
   if (!q) return rows.value
@@ -99,7 +108,7 @@ const filteredRows = computed(() => {
     <div class="overview-content">
       <h1>{{ openOrderCount }} open orders</h1>
 
-      <OverviewOrdersToolbar v-model="searchQuery" />
+      <OverviewOrdersToolbar v-model="searchQuery" @add="openCreateOrderModal" />
 
       <p v-if="pending" class="loading">Loading...</p>
       <p v-else-if="error" class="error">Failed to load orders.</p>
@@ -138,6 +147,12 @@ const filteredRows = computed(() => {
       </div>
     </div>
   </section>
+
+  <OverviewCreateOrderModal
+    :model-value="isCreateOrderModalOpen"
+    @update:model-value="isCreateOrderModalOpen = $event"
+    @create="closeCreateOrderModal"
+  />
 </template>
 
 <style scoped>
