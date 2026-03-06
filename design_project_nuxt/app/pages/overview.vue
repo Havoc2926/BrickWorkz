@@ -7,18 +7,23 @@ const { data, pending, error, refresh } = await useFetch(
 )
 
 const orders = computed(() => data.value?.orders ?? [])
+const orderUrl = (externalOrderId: string) => `/order/${encodeURIComponent(externalOrderId)}`
 </script>
 
 <template>
   <section>
     <h1>Orders Overview</h1>
-
+    
     <p v-if="pending">Loading...</p>
     <p v-else-if="error">Failed to load orders.</p>
 
     <div v-else>
       <article v-for="order in orders" :key="order.external_order_id" style="margin-bottom: 1.5rem;">
-        <h3>{{ order.external_order_id }} - {{ order.customer }}</h3>
+        <h3>
+          <NuxtLink :to="orderUrl(order.external_order_id)">
+            {{ order.external_order_id }} - {{ order.customer }}
+          </NuxtLink>
+        </h3>
         <p>{{ order.service }} | {{ order.order_date }} | {{ order.currency }} {{ order.grand_total }}</p>
 
         <ul>
