@@ -1,5 +1,6 @@
 ﻿using Design_proj.DTOs;
 using Design_proj.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Design_proj.Controllers;
@@ -8,7 +9,7 @@ namespace Design_proj.Controllers;
 [Route("api/[controller]")]
 public class AuthController(AuthService authService) : ControllerBase
 {
-    
+    [Authorize(Roles="Admin")]
     [HttpPost("register")]
     public async Task<ActionResult<AuthUserDto>> Register([FromBody] RegisterRequest request,
         CancellationToken cancellationToken)
@@ -30,8 +31,8 @@ public class AuthController(AuthService authService) : ControllerBase
     {
         try
         {
-            var user = await authService.LoginAsync(request, cancellationToken);
-            return Ok(user);
+            var result = await authService.LoginAsync(request, cancellationToken);
+            return Ok(new { user = result.User, token = result.Token });
         }
         catch (UnauthorizedAccessException ex)
         {
