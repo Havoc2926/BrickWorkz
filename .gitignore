@@ -1,4 +1,7 @@
 /.env
+bin/
+obj/
+
 
 # Python
 venv/
@@ -15,3 +18,5 @@ design_project_nuxt/.output/
 
 # IDE
 .idea/
+appsettings.json
+appsettings.Development.json
