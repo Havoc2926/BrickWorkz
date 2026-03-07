@@ -5,7 +5,7 @@
 namespace Design_proj.Migrations
 {
     /// <inheritdoc />
-    public partial class AddServiceSchemaUpdates : Migration
+    public partial class AddRoleBasedAccess : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
