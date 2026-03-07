@@ -1,6 +1,4 @@
-bin/
-obj/
-
+/.env
 
 # Python
 venv/
@@ -11,14 +9,13 @@ __pycache__/
 django/db.sqlite3
 
 # Frontend build/deps
-node_modules/
+design_project_nuxt/node_modules/
 design_project_nuxt/.nuxt/
 design_project_nuxt/.output/
 
 # IDE
 .idea/
-appsettings.Development.json
+/backend_net/Design_proj/obj/
+/backend_net/Design_proj/bin/
 
-dist/
-.DS_Store
-*.log
+/backend_net/Design_proj/appsettings.json
