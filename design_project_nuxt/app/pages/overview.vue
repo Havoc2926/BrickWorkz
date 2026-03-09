@@ -3,8 +3,13 @@ const config = useRuntimeConfig()
 const apiBase = import.meta.server ? config.apiBaseInternal : config.public.apiBase
 
 const { data, pending, error, refresh } = await useFetch<{ orders: OrderFromApi[] }>(
-  `${apiBase}/api/order`
+    `${apiBase}/api/order`
 )
+const orderUrl = (externalOrderId: string) => `/order/${encodeURIComponent(externalOrderId)}`
+
+function goToOrder(id: string) {
+  navigateTo(orderUrl(id))
+}
 
 interface OrderFromApi {
   external_order_id: string
@@ -78,7 +83,7 @@ const rows = computed<TableRow[]>(() => {
 })
 
 const openOrderCount = computed(() =>
-  rows.value.filter((r) => r.statusClass !== 'completed').length
+    rows.value.filter((r) => r.statusClass !== 'completed').length
 )
 
 const searchQuery = ref('')
@@ -101,10 +106,10 @@ const filteredRows = computed(() => {
   const q = searchQuery.value?.toLowerCase().trim() ?? ''
   if (!q) return rows.value
   return rows.value.filter(
-    (r) =>
-      r.id.toLowerCase().includes(q) ||
-      r.picker.toLowerCase().includes(q) ||
-      r.notes.toLowerCase().includes(q)
+      (r) =>
+          r.id.toLowerCase().includes(q) ||
+          r.picker.toLowerCase().includes(q) ||
+          r.notes.toLowerCase().includes(q)
   )
 })
 </script>
@@ -123,31 +128,32 @@ const filteredRows = computed(() => {
         <table>
           <OverviewOrdersTableHeader />
           <tbody>
-            <tr v-for="row in filteredRows" :key="row.id">
-              <td>{{ row.id }}</td>
-              <td>
-                <UiPillBadge :label="row.priority" :tone="row.priorityClass as 'high' | 'medium' | 'low'" />
-              </td>
-              <td>
-                <UiPillBadge
+          <tr v-for="row in filteredRows" :key="row.id" @click="goToOrder(row.id)"
+              class="clickable-row">
+            <td>{{ row.id }}</td>
+            <td>
+              <UiPillBadge :label="row.priority" :tone="row.priorityClass as 'high' | 'medium' | 'low'" />
+            </td>
+            <td>
+              <UiPillBadge
                   :label="row.status"
                   :tone="row.statusClass as 'completed' | 'picking' | 'open'"
                   :icon="row.statusClass === 'completed' ? 'check' : row.statusClass === 'picking' ? 'picking' : 'open'"
-                />
-              </td>
-              <td class="picker">{{ row.picker || '—' }}</td>
-              <td class="numeric">{{ row.items }}</td>
-              <td class="numeric">
+              />
+            </td>
+            <td class="picker">{{ row.picker || '—' }}</td>
+            <td class="numeric">{{ row.items }}</td>
+            <td class="numeric">
                 <span v-if="row.itemsWithIssue > 0" class="issue-count">
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 4.5L2.5 20h19L12 4.5zm0 3.3l6.4 10.9H5.6L12 7.8zm-1.1 3.2h2.2v4.5h-2.2V11zm0 5.8h2.2V19h-2.2v-2.2z" />
                   </svg>
                   {{ row.itemsWithIssue }}
                 </span>
-                <span v-else>0</span>
-              </td>
-              <td class="notes">{{ row.notes }}</td>
-            </tr>
+              <span v-else>0</span>
+            </td>
+            <td class="notes">{{ row.notes }}</td>
+          </tr>
           </tbody>
         </table>
       </div>
@@ -283,5 +289,10 @@ tbody tr:hover {
   .notes {
     padding-left: 12px;
   }
+
+  .clickable-row {
+    cursor: pointer;
+  }
 }
 </style>
+

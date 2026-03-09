@@ -8,12 +8,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<Item> Items => Set<Item>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+    public DbSet<User> Users => Set<User>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Order>().ToTable("orders");
         modelBuilder.Entity<Item>().ToTable("items");
         modelBuilder.Entity<OrderItem>().ToTable("order_items");
+        modelBuilder.Entity<User>().ToTable("users");
 
         modelBuilder.Entity<Order>()
             .Property(o => o.CreatedAt)
@@ -37,5 +39,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<OrderItem>()
             .HasIndex(oi => new { oi.ExternalOrderId, oi.ItemId })
             .IsUnique();
+        
+        modelBuilder.Entity<User>().Property(u => u.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+        modelBuilder.Entity<User>().Property(u => u.Role).HasConversion<string>().HasMaxLength(20);
+
+        modelBuilder.Entity<User>().HasIndex(u => u.Email).IsUnique();
     }
 }
