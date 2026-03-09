@@ -3,6 +3,7 @@ interface InventoryItem {
   id: string
   name: string
   available: number
+  price: number
 }
 
 const props = defineProps<{
@@ -11,24 +12,18 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
-  create: [payload: {
-    priority: 'high' | 'medium' | 'low'
-    assignedPicker: string
-    notes: string
-    selectedItems: Array<{ id: string; name: string; quantity: number }>
-  }]
+  create: []
 }>()
 
 const modalPanelRef = ref<HTMLElement | null>(null)
 let previousFocused: HTMLElement | null = null
+const config = useRuntimeConfig()
+const apiBase = import.meta.server ? config.apiBaseInternal : config.public.apiBase
 
-const inventory = ref<InventoryItem[]>([
-  { id: '3001', name: 'Brick 2x4 Red', available: 10 },
-  { id: '3002', name: 'Plate 1x6 Black', available: 7 },
-  { id: '3003', name: 'Slope 45 Blue', available: 5 },
-  { id: '3004', name: 'Tile 2x2 White', available: 12 },
-  { id: '3005', name: 'Technic Pin Grey', available: 0 }
-])
+const inventory = ref<InventoryItem[]>([])
+const isLoadingItems = ref(false)
+const isSubmitting = ref(false)
+const formError = ref('')
 
 const pickerOptions = ['Anna', 'John', 'Maria']
 const searchQuery = ref('')
@@ -53,7 +48,8 @@ const selectedItems = computed(() => {
     .map(item => ({
       id: item.id,
       name: item.name,
-      quantity: selectedItemQuantities.value[item.id]
+      quantity: selectedItemQuantities.value[item.id],
+      price: item.price
     }))
 })
 
@@ -61,8 +57,12 @@ const numberOfItems = computed(() =>
   selectedItems.value.reduce((sum, item) => sum + item.quantity, 0)
 )
 
+const totalAmount = computed(() =>
+  selectedItems.value.reduce((sum, item) => sum + (item.price * item.quantity), 0)
+)
+
 const canCreateOrder = computed(() =>
-  Boolean(assignedPicker.value) && numberOfItems.value > 0
+  Boolean(assignedPicker.value) && numberOfItems.value > 0 && !isSubmitting.value
 )
 
 function closeModal() {
@@ -120,22 +120,75 @@ function resetFormState() {
   priority.value = 'medium'
   assignedPicker.value = ''
   notes.value = ''
+  formError.value = ''
   draftQuantities.value = {}
   selectedItemQuantities.value = {}
 }
 
-function submitCreateOrder() {
+async function loadInventory() {
+  isLoadingItems.value = true
+  formError.value = ''
+
+  try {
+    const response = await $fetch<{ items: Array<{ item_id: string; item_name: string; price: number }> }>(`${apiBase}/api/item`)
+    inventory.value = (response.items ?? []).map(item => ({
+      id: item.item_id,
+      name: item.item_name,
+      price: Number(item.price ?? 0),
+      available: 9999
+    }))
+  } catch (error) {
+    console.error(error)
+    formError.value = 'Failed to load items from database.'
+    inventory.value = []
+  } finally {
+    isLoadingItems.value = false
+  }
+}
+
+function generateExternalOrderId() {
+  const now = new Date()
+  const stamp = now.toISOString().replace(/[-:T.Z]/g, '').slice(0, 14)
+  const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0')
+  return `ORD-${stamp}-${random}`
+}
+
+async function submitCreateOrder() {
   if (!canCreateOrder.value) return
 
-  emit('create', {
-    priority: priority.value,
-    assignedPicker: assignedPicker.value,
-    notes: notes.value,
-    selectedItems: selectedItems.value
-  })
+  isSubmitting.value = true
+  formError.value = ''
+  const orderDate = new Date().toISOString()
 
-  closeModal()
-  resetFormState()
+  try {
+    await $fetch(`${apiBase}/api/order`, {
+      method: 'POST',
+      body: {
+        external_order_id: generateExternalOrderId(),
+        service: 'offline',
+        order_date: orderDate,
+        customer: assignedPicker.value.trim(),
+        subtotal: Number(totalAmount.value.toFixed(3)),
+        grand_total: Number(totalAmount.value.toFixed(3)),
+        payment: 0,
+        currency: 'EUR',
+        line_items: selectedItems.value.map(item => ({
+          item_id: item.id,
+          quantity: item.quantity,
+          status: 'Pending'
+        }))
+      }
+    })
+
+    emit('create')
+    closeModal()
+    resetFormState()
+  } catch (error) {
+    console.error(error)
+    formError.value = 'Failed to create order. Please try again.'
+  } finally {
+    isSubmitting.value = false
+  }
 }
 
 function handleOverlayClick(event: MouseEvent) {
@@ -188,6 +241,7 @@ watch(
       previousFocused = document.activeElement as HTMLElement | null
       document.body.style.overflow = 'hidden'
       document.addEventListener('keydown', handleKeydown)
+      await loadInventory()
       await nextTick()
       getFocusableElements()[0]?.focus()
     } else {
@@ -259,9 +313,9 @@ onUnmounted(() => {
               </div>
 
               <div class="field-group">
-                <label class="label" for="assigned-picker">Assigned picker</label>
+                <label class="label" for="assigned-picker">Customer / assigned picker</label>
                 <select id="assigned-picker" v-model="assignedPicker" class="input">
-                  <option value="">Select picker</option>
+                  <option value="">Select customer</option>
                   <option v-for="picker in pickerOptions" :key="picker" :value="picker">{{ picker }}</option>
                 </select>
               </div>
@@ -285,6 +339,21 @@ onUnmounted(() => {
                   <span class="value">0</span>
                 </div>
               </div>
+
+              <div class="readonly-row">
+                <div class="readonly-box">
+                  <span class="label">Payment</span>
+                  <span class="value">Offline</span>
+                </div>
+                <div class="readonly-box">
+                  <span class="label">Currency</span>
+                  <span class="value">EUR</span>
+                </div>
+                <div class="readonly-box">
+                  <span class="label">Order time</span>
+                  <span class="value">{{ new Date().toLocaleTimeString() }}</span>
+                </div>
+              </div>
             </section>
 
             <section class="card">
@@ -303,6 +372,7 @@ onUnmounted(() => {
                   <thead>
                     <tr>
                       <th>Item</th>
+                      <th>Price</th>
                       <th>Available</th>
                       <th>Qty</th>
                       <th />
@@ -314,6 +384,7 @@ onUnmounted(() => {
                         <strong>{{ item.name }}</strong>
                         <span>#{{ item.id }}</span>
                       </td>
+                      <td>&euro; {{ item.price.toFixed(2) }}</td>
                       <td>{{ item.available }}</td>
                       <td>
                         <div class="qty-control">
@@ -338,6 +409,9 @@ onUnmounted(() => {
                   </tbody>
                 </table>
               </div>
+
+              <p v-if="isLoadingItems" class="empty-state">Loading items from database...</p>
+              <p v-if="formError" class="empty-state">{{ formError }}</p>
             </section>
           </div>
 
@@ -376,11 +450,15 @@ onUnmounted(() => {
                 <span>Total quantity</span>
                 <strong>{{ numberOfItems }}</strong>
               </div>
+              <div class="totals">
+                <span>Total (EUR)</span>
+                <strong>&euro; {{ totalAmount.toFixed(2) }}</strong>
+              </div>
 
               <div class="modal-actions">
                 <button class="secondary-btn" type="button" @click="closeModal">Cancel</button>
                 <button class="primary-btn" type="button" :disabled="!canCreateOrder" @click="submitCreateOrder">
-                  Create order
+                  {{ isSubmitting ? 'Creating...' : 'Create order' }}
                 </button>
               </div>
             </section>
