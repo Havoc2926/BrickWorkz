@@ -1,13 +1,15 @@
 using Design_proj.DTOs;
+using Design_proj.Mapping;
 using Design_proj.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Design_proj.Selectors;
 
 namespace Design_proj.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class ItemController(ItemService itemService) : ControllerBase
+public class ItemController(ItemService itemService, ItemSelectors itemSelectors) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<object>> ListItems([FromQuery] int limit = 500, CancellationToken cancellationToken = default)
