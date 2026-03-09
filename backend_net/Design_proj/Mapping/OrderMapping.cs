@@ -29,4 +29,14 @@ public static class OrderMapping
             items
         );
     }
+
+    public static ItemDto ToDto(this Item item)
+    {
+        return new ItemDto(
+            item.ItemId,
+            item.ItemName,
+            item.Price
+        );
+    }
+
 }

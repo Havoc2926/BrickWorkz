@@ -79,7 +79,7 @@ const rows = computed<TableRow[]>(() => {
   if (orders.length > 0) {
     return orders.map((o, i) => orderToRow(o, i))
   }
-  return DEMO_ROWS
+   return DEMO_ROWS
 })
 
 const openOrderCount = computed(() =>
@@ -96,6 +96,12 @@ function openCreateOrderModal() {
 function closeCreateOrderModal() {
   isCreateOrderModalOpen.value = false
 }
+
+async function handleOrderCreated() {
+  closeCreateOrderModal()
+  await refresh()
+}
+
 const filteredRows = computed(() => {
   const q = searchQuery.value?.toLowerCase().trim() ?? ''
   if (!q) return rows.value
@@ -155,9 +161,9 @@ const filteredRows = computed(() => {
   </section>
 
   <OverviewCreateOrderModal
-      :model-value="isCreateOrderModalOpen"
-      @update:model-value="isCreateOrderModalOpen = $event"
-      @create="closeCreateOrderModal"
+    :model-value="isCreateOrderModalOpen"
+    @update:model-value="isCreateOrderModalOpen = $event"
+    @create="handleOrderCreated"
   />
 </template>
 
