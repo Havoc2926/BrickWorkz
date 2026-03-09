@@ -11,7 +11,7 @@ namespace Design_proj.Controllers;
 [Route("api/[controller]")]
 public class ItemController(
     ItemService itemService,
-    OrderSelectors orderSelectors) : ControllerBase
+    ItemSelectors itemSelectors) : ControllerBase
 {
     [HttpPost]
     public async Task<ActionResult<object>> CreateItem([FromBody] CreateItemRequest request, CancellationToken cancellationToken)
@@ -27,15 +27,16 @@ public class ItemController(
         }
     }
 
-	[HTTPGet("{itemId}")]
-	public async Task<ActionResult<ItemDto>> ItemDetail(string itemId, CancellationToken cancellationToken)
-	{
-		var item = await itemSelectors.GetItemByItemIdAsync(itemId, cancellationToken);
-		
-		if (item is null) 
-		{
-			return NotFound(new { error = "Item not found" });
-		}
-		
-		return Ok(item.ToDto());
+    [HttpGet("{itemId}")]
+    public async Task<ActionResult<ItemDto>> ItemDetail(string itemId, CancellationToken cancellationToken)
+    {
+        var item = await itemSelectors.GetItemByItemIdAsync(itemId, cancellationToken);
+
+        if (item is null)
+        {
+            return NotFound(new { error = "Item not found" });
+        }
+
+        return Ok(item.ToDto());
+    }
 }

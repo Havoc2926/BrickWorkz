@@ -1,6 +1,9 @@
-﻿namespace DefaultNamespace;
+using Design_proj.DTOs;
+using Design_proj.Models;
 
-public class ItemMapping
+namespace Design_proj.Mapping;
+
+public static class ItemMapping
 {
     public static ItemDto ToDto(this Item item)
     {
@@ -8,12 +11,13 @@ public class ItemMapping
             item.ItemId,
             item.ItemTypeId,
             item.ColorId,
+            item.ItemName,
             item.ItemTypeName,
             item.ColorName,
             item.Condition,
-            item.Remarks,
+            item.Remarks ?? string.Empty,
             item.LotId,
             item.Price
-        );   
+        );
     }
 }

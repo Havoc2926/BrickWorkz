@@ -16,5 +16,5 @@ public record ItemDto(
     [property: JsonPropertyName("condition")] string Condition,
     [property: JsonPropertyName("remarks")] string Remarks,
     [property: JsonPropertyName("lot_id")] string LotId,
-    [property: JsonPropertyName("price")] decimal Price,
+    [property: JsonPropertyName("price")] decimal Price
 );
