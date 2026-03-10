@@ -1,6 +1,7 @@
 ﻿using System.Security.Claims;
 using Design_proj.DTOs;
 using Design_proj.Services;
+using Design_proj.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,8 +13,30 @@ namespace Design_Proj.Controllers;
 [Authorize]
 public class IssueController(IssueService issueService) : ControllerBase
 {
+
+    [Authorize(Roles="Admin")]
+    [HttpGet("/api/issues")]
+    public async Task<ActionResult<IEnumerable<object>>> GetAllIssues(CancellationToken cancellationToken)
+    {
+        var issues = await issueService.GetAllIssuesAsync(cancellationToken);
+        return Ok(issues.Select(ToResponse));
+    }
+    
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<object>>> GetIssuesByOrder(string externalOrderId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var issues = await issueService.GetIssuesByOrderAsync(externalOrderId, cancellationToken);
+            return Ok(issues.Select(ToResponse));
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+    }
+    
     [HttpPost]
-    [route]
     public async Task<ActionResult<object>> CreateIssue(string externalOrderId, [FromBody] CreateIssueRequest request,
         CancellationToken cancellationToken)
     {
@@ -42,4 +65,35 @@ public class IssueController(IssueService issueService) : ControllerBase
             return BadRequest(new { error = ex.Message });
         }
     }
+
+    [HttpPatch("{issueId}/status")]
+    public async Task<ActionResult<object>> UpdateIssueStatus(string externalOrderId, string issueId,
+        [FromBody] UpdateIssueStatusRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var issue = await issueService.UpdateIssueStatusAsync(externalOrderId, issueId, request, cancellationToken);
+            return Ok(ToResponse(issue));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+    }
+
+    private static object ToResponse(Issue issue) => new
+    {
+        id = issue.Id,
+        external_order_id = issue.ExternalOrderId,
+        item_id = issue.ItemId,
+        description = issue.Description,
+        status = issue.Status.ToString(),
+        created_at = issue.CreatedAt,
+        created_by_user_id = issue.CreatedByUserId
+    };
+
 }

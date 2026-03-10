@@ -7,6 +7,29 @@ namespace Design_proj.Services;
 
 public class IssueService(AppDbContext dbContext)
 {
+
+    public async Task<List<Issue>> GetAllIssuesAsync(CancellationToken cancellationToken)
+    {
+        return await dbContext.Issues.AsNoTracking().OrderByDescending(i => i.CreatedAt).ToListAsync(cancellationToken);
+    }
+    
+    public async Task<List<Issue>> GetIssuesByOrderAsync(string externalOrderId, CancellationToken cancellationToken)
+    {
+        var orderExists = await dbContext.Orders
+            .AnyAsync(o => o.ExternalOrderId == externalOrderId, cancellationToken);
+
+        if (!orderExists)
+        {
+            throw new KeyNotFoundException("Order not found.");
+        }
+
+        return await dbContext.Issues
+            .AsNoTracking()
+            .Where(i => i.ExternalOrderId == externalOrderId)
+            .OrderByDescending(i => i.CreatedAt)
+            .ToListAsync(cancellationToken);
+    }
+    
     public async Task<Issue> CreateIssueAsync(string externalOrderId, string createdByUserId,
         CreateIssueRequest request, CancellationToken cancellationToken)
     {
@@ -51,6 +74,26 @@ public class IssueService(AppDbContext dbContext)
 
         return issue;
 
+    }
+    
+    public async Task<Issue> UpdateIssueStatusAsync(
+        string externalOrderId,
+        string issueId,
+        UpdateIssueStatusRequest request,
+        CancellationToken cancellationToken)
+    {
+        var issue = await dbContext.Issues
+            .FirstOrDefaultAsync(i => i.ExternalOrderId == externalOrderId && i.Id == issueId, cancellationToken);
+
+        if (issue is null)
+        {
+            throw new KeyNotFoundException("Issue not found.");
+        }
+
+        issue.Status = request.ParseStatus();
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return issue;
     }
     
 }
