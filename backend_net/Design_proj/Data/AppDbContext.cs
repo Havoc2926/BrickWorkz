@@ -1,6 +1,7 @@
 using Design_proj.Models;
 using Microsoft.EntityFrameworkCore;
 
+
 namespace Design_proj.Data;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
