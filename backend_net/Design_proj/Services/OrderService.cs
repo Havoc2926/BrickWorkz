@@ -2,6 +2,7 @@ using Design_proj.Data;
 using Design_proj.DTOs;
 using Design_proj.Models;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace Design_proj.Services;
 
@@ -20,8 +21,25 @@ public class OrderService(AppDbContext dbContext)
             Subtotal = request.Subtotal,
             GrandTotal = request.GrandTotal,
             Payment = request.Payment,
-            Currency = request.Currency
+            Currency = request.Currency,
+            Priority = ParseOrderPriority(request.Priority, OrderPriority.Medium)
         };
+        
+        var normalizedPickerId = NormalizePickerId(request.PickerId);
+        if (normalizedPickerId is not null)
+        {
+            await EnsurePickerExistsAsync(normalizedPickerId, cancellationToken);
+            order.PickerId = normalizedPickerId;
+            order.Status = OrderStatus.Assigned;
+        }
+        else if (request.Service.Equals("offline", StringComparison.OrdinalIgnoreCase))
+        {
+            order.Status = OrderStatus.InProgress;
+        }
+        else
+        {
+            order.Status = ParseOrderStatus(request.Status, OrderStatus.Picked);
+        }
 
         dbContext.Orders.Add(order);
 
@@ -49,5 +67,172 @@ public class OrderService(AppDbContext dbContext)
         await tx.CommitAsync(cancellationToken);
 
         return order;
+    }
+    
+    public async Task<Order> UpdateOrderMetadataAsync(
+        string externalOrderId,
+        UpdateOrderMetadataRequest request,
+        ClaimsPrincipal user,
+        CancellationToken cancellationToken)
+    {
+        var order = await dbContext.Orders
+            .FirstOrDefaultAsync(o => o.ExternalOrderId == externalOrderId, cancellationToken);
+
+        if (order is null)
+        {
+            throw new KeyNotFoundException("Order not found");
+        }
+
+        var role = user.FindFirstValue(ClaimTypes.Role);
+        var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+        var isAdminOrExpediter = role is nameof(UserRole.Admin) or nameof(UserRole.Expediter);
+        var isPicker = role == nameof(UserRole.Picker);
+
+        if (!isAdminOrExpediter && !isPicker)
+        {
+            throw new UnauthorizedAccessException("You are not allowed to update orders.");
+        }
+
+        var hasStatus = !string.IsNullOrWhiteSpace(request.Status);
+        var hasPriority = !string.IsNullOrWhiteSpace(request.Priority);
+        var hasPickerField = request.PickerId is not null;
+
+        if (!hasStatus && !hasPriority && !hasPickerField)
+        {
+            throw new InvalidOperationException("No updates provided.");
+        }
+
+        if (isPicker)
+        {
+            if (hasStatus || hasPriority)
+            {
+                throw new UnauthorizedAccessException("Pickers can only assign themselves.");
+            }
+
+            if (!hasPickerField || string.IsNullOrWhiteSpace(userId))
+            {
+                throw new UnauthorizedAccessException("Pickers can only assign themselves.");
+            }
+
+            var requestedPickerId = NormalizePickerId(request.PickerId);
+            if (requestedPickerId != userId)
+            {
+                throw new UnauthorizedAccessException("You can only assign yourself.");
+            }
+
+            if (!string.IsNullOrWhiteSpace(order.PickerId) && order.PickerId != userId)
+            {
+                throw new UnauthorizedAccessException("Order is already assigned.");
+            }
+
+            if (string.IsNullOrWhiteSpace(order.PickerId))
+            {
+                order.PickerId = userId;
+                order.Status = OrderStatus.Assigned;
+                await dbContext.SaveChangesAsync(cancellationToken);
+            }
+
+            return order;
+        }
+
+        if (hasStatus)
+        {
+            order.Status = ParseOrderStatus(request.Status, order.Status);
+        }
+
+        if (hasPriority)
+        {
+            order.Priority = ParseOrderPriority(request.Priority, order.Priority);
+        }
+
+        if (hasPickerField)
+        {
+            var requestedPickerId = NormalizePickerId(request.PickerId);
+
+            if (requestedPickerId is null)
+            {
+                order.PickerId = null;
+            }
+            else
+            {
+                await EnsurePickerExistsAsync(requestedPickerId, cancellationToken);
+                order.PickerId = requestedPickerId;
+                order.Status = OrderStatus.Assigned;
+            }
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return order;
+    }
+    
+    public async Task<IReadOnlyList<PickerDto>> ListPickersAsync(CancellationToken cancellationToken)
+    {
+        return await dbContext.Users
+            .AsNoTracking()
+            .Where(u => u.Role == UserRole.Picker)
+            .OrderBy(u => u.FirstName)
+            .ThenBy(u => u.LastName)
+            .Select(u => new PickerDto(
+                u.Id,
+                $"{u.FirstName} {u.LastName}".Trim()
+            ))
+            .ToListAsync(cancellationToken);
+    }
+
+    private async Task EnsurePickerExistsAsync(string pickerId, CancellationToken cancellationToken)
+    {
+        var picker = await dbContext.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == pickerId, cancellationToken);
+
+        if (picker is null)
+        {
+            throw new InvalidOperationException("Picker user not found.");
+        }
+
+        if (picker.Role != UserRole.Picker)
+        {
+            throw new InvalidOperationException("Assigned user must have picker role.");
+        }
+    }
+
+    private static string? NormalizePickerId(string? pickerId)
+    {
+        if (string.IsNullOrWhiteSpace(pickerId))
+        {
+            return null;
+        }
+
+        return pickerId.Trim();
+    }
+
+    private static OrderStatus ParseOrderStatus(string? value, OrderStatus defaultValue)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return defaultValue;
+        }
+
+        if (Enum.TryParse<OrderStatus>(value, true, out var parsed))
+        {
+            return parsed;
+        }
+
+        throw new InvalidOperationException("Invalid order status.");
+    }
+    
+    private static OrderPriority ParseOrderPriority(string? value, OrderPriority defaultValue)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return defaultValue;
+        }
+
+        if (Enum.TryParse<OrderPriority>(value, true, out var parsed))
+        {
+            return parsed;
+        }
+
+        throw new InvalidOperationException("Invalid order priority.");
     }
 }

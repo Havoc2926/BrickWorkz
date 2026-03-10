@@ -15,7 +15,20 @@ public record OrderDto(
     [property: JsonPropertyName("grand_total")] decimal GrandTotal,
     [property: JsonPropertyName("payment")] decimal Payment,
     [property: JsonPropertyName("currency")] string Currency,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("priority")] string Priority,
+    [property: JsonPropertyName("picker_id")] string? PickerId,
+    [property: JsonPropertyName("picker_name")] string? PickerName,
     [property: JsonPropertyName("items")] IReadOnlyList<OrderItemDto> Items
+);
+
+public record PickersResponseDto(
+    [property: JsonPropertyName("pickers")] IReadOnlyList<PickerDto> Pickers
+);
+
+public record PickerDto(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("name")] string Name
 );
 
 public record OrderItemDto(

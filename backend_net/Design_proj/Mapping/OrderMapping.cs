@@ -26,7 +26,14 @@ public static class OrderMapping
             order.GrandTotal,
             order.Payment,
             order.Currency,
+            order.Status.ToString(),
+            order.Priority.ToString(),
+            order.PickerId,
+            order.Picker is null ? null : $"{order.Picker.FirstName} {order.Picker.LastName}".Trim(),
             items
         );
     }
+
+
+
 }

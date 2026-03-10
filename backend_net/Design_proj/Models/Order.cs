@@ -3,6 +3,23 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Design_proj.Models;
 
+public enum OrderStatus
+{
+    Picked,
+    InProgress,
+    Canceled,
+    Assigned,
+    Delivering,
+    Delivered
+}
+
+public enum OrderPriority
+{
+    High,
+    Medium,
+    Low
+}
+
 public class Order
 {
     [Key]
@@ -28,6 +45,15 @@ public class Order
 
     [MaxLength(10)]
     public string Currency { get; set; } = string.Empty;
+
+    public OrderStatus Status { get; set; } = OrderStatus.Picked;
+
+    public OrderPriority Priority { get; set; } = OrderPriority.Medium;
+
+    [MaxLength(100)]
+    public string? PickerId { get; set; }
+
+    public User? Picker { get; set; }
 
     public DateTime CreatedAt { get; set; }
 
