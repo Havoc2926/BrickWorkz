@@ -2,6 +2,7 @@ using Design_proj.DTOs;
 using Design_proj.Mapping;
 using Design_proj.Selectors;
 using Design_proj.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -54,5 +55,46 @@ public class OrderController(
         {
             return BadRequest(new { error = "Order already exists or duplicate line item." });
         }
+    }
+    
+    [Authorize(Roles = "Admin,Expediter,Picker")]
+    [HttpPatch("{externalOrderId}")]
+    public async Task<ActionResult<OrderDto>> UpdateOrder(
+        string externalOrderId,
+        [FromBody] UpdateOrderMetadataRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var _ = await orderService.UpdateOrderMetadataAsync(externalOrderId, request, User, cancellationToken);
+            var updatedOrder = await orderSelectors.GetOrderByExternalIdAsync(externalOrderId, cancellationToken);
+
+            if (updatedOrder is null)
+            {
+                return NotFound(new { error = "Order not found" });
+            }
+
+            return Ok(updatedOrder.ToDto());
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = ex.Message });
+        }
+    }
+    
+    [Authorize(Roles = "Admin,Expediter,Picker")]
+    [HttpGet("pickers")]
+    public async Task<ActionResult<PickersResponseDto>> Pickers(CancellationToken cancellationToken)
+    {
+        var pickers = await orderService.ListPickersAsync(cancellationToken);
+        return Ok(new PickersResponseDto(pickers));
     }
 }

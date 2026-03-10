@@ -1,93 +1,74 @@
 <script setup lang="ts">
-const config = useRuntimeConfig()
-const apiBase = import.meta.server ? config.apiBaseInternal : config.public.apiBase
-
-const { data, pending, error, refresh } = await useFetch<{ orders: OrderFromApi[] }>(
-    `${apiBase}/api/order`
-)
-const orderUrl = (externalOrderId: string) => `/order/${encodeURIComponent(externalOrderId)}`
-
-function goToOrder(id: string) {
-  navigateTo(orderUrl(id))
-}
+type OrderStatus = "Picked" | "InProgress" | "Canceled" | "Assigned" | "Delivering" | "Delivered"
+type OrderPriority = "High" | "Medium" | "Low"
 
 interface OrderFromApi {
   external_order_id: string
   service: string
   order_date: string
   customer: string
+  status: OrderStatus
+  priority: OrderPriority
+  picker_id: string | null
+  picker_name: string | null
   items: { item_id: string; item_name: string; quantity: number; status: string }[]
 }
 
-function orderToRow(order: OrderFromApi, index: number): TableRow {
-  const itemCount = order.items?.length ?? 0
-  const completedCount = order.items?.filter((i) => i.status?.toLowerCase() === 'completed').length ?? 0
-  const itemsWithIssue = itemCount - completedCount
-  const allCompleted = itemCount > 0 && completedCount === itemCount
-  const anyInProgress = order.items?.some((i) => {
-    const s = i.status?.toLowerCase()
-    return s === 'picking' || s === 'in progress' || s === 'pending'
-  })
-
-  let status: string
-  let statusClass: string
-  if (allCompleted) {
-    status = 'Completed'
-    statusClass = 'completed'
-  } else if (anyInProgress || itemsWithIssue > 0) {
-    status = 'In picking'
-    statusClass = 'picking'
-  } else {
-    status = 'Open'
-    statusClass = 'open'
-  }
-
-  return {
-    id: order.external_order_id,
-    priority: 'Medium',
-    priorityClass: 'medium',
-    status,
-    statusClass,
-    picker: '',
-    items: itemCount,
-    itemsWithIssue,
-    notes: ''
-  }
-}
-
-interface TableRow {
+interface PickerFromApi {
   id: string
-  priority: string
-  priorityClass: string
-  status: string
-  statusClass: string
-  picker: string
-  items: number
-  itemsWithIssue: number
-  notes: string
+  name: string
 }
 
-// Demo rows matching the design (shown when no orders from API)
-const DEMO_ROWS: TableRow[] = [
-  { id: '1', priority: 'High', priorityClass: 'high', status: 'Completed', statusClass: 'completed', picker: 'Anna', items: 3, itemsWithIssue: 0, notes: 'Bla bla bla bla bla bla' },
-  { id: '2', priority: 'Medium', priorityClass: 'medium', status: 'In picking', statusClass: 'picking', picker: 'John', items: 6, itemsWithIssue: 2, notes: '' },
-  { id: '3', priority: 'Low', priorityClass: 'low', status: 'Open', statusClass: 'open', picker: 'Anna', items: 5, itemsWithIssue: 0, notes: '' }
+const STATUS_OPTIONS: Array<{ value: OrderStatus; label: string }> = [
+  { value: "Picked", label: "Picked" },
+  { value: "InProgress", label: "In progress" },
+  { value: "Canceled", label: "Canceled" },
+  { value: "Assigned", label: "Assigned" },
+  { value: "Delivering", label: "Delivering" },
+  { value: "Delivered", label: "Delivered" }
 ]
 
-const rows = computed<TableRow[]>(() => {
-  const orders = data.value?.orders ?? []
-  if (orders.length > 0) {
-    return orders.map((o, i) => orderToRow(o, i))
-  }
-   return DEMO_ROWS
+const PRIORITY_OPTIONS: Array<{ value: OrderPriority; label: string }> = [
+  { value: "High", label: "High" },
+  { value: "Medium", label: "Medium" },
+  { value: "Low", label: "Low" }
+]
+
+const config = useRuntimeConfig()
+const apiBase = import.meta.server ? config.apiBaseInternal : config.public.apiBase
+const { role, authHeaders, token } = useAuthSession()
+
+const { data, pending, error, refresh } = await useFetch<{ orders: OrderFromApi[] }>(`${apiBase}/api/order`)
+const rows = computed(() => data.value?.orders ?? [])
+const canAssignPicker = computed(() => {
+  const roleValue = role.value?.toLowerCase()
+  return roleValue === "admin" || roleValue === "expediter"
 })
+const canEditStatusAndPriority = canAssignPicker
+
+const searchQuery = ref("")
+const isCreateOrderModalOpen = ref(false)
+const pickerOptions = ref<PickerFromApi[]>([])
+const pickerError = ref("")
+const rowUpdating = ref<Record<string, boolean>>({})
+const rowErrors = ref<Record<string, string>>({})
 
 const openOrderCount = computed(() =>
-    rows.value.filter((r) => r.statusClass !== 'completed').length
+  rows.value.filter((row) => row.status !== "Delivered" && row.status !== "Canceled").length
 )
 
-const searchQuery = ref('')
-const isCreateOrderModalOpen = ref(false)
+const filteredRows = computed(() => {
+  const q = searchQuery.value.toLowerCase().trim()
+  if (!q) return rows.value
+
+  return rows.value.filter((r) =>
+    r.external_order_id.toLowerCase().includes(q)
+    || (r.picker_name ?? "").toLowerCase().includes(q)
+    || r.customer.toLowerCase().includes(q)
+  )
+})
+
+const orderUrl = (externalOrderId: string) => `/order/${encodeURIComponent(externalOrderId)}`
 
 function openCreateOrderModal() {
   isCreateOrderModalOpen.value = true
@@ -102,16 +83,95 @@ async function handleOrderCreated() {
   await refresh()
 }
 
-const filteredRows = computed(() => {
-  const q = searchQuery.value?.toLowerCase().trim() ?? ''
-  if (!q) return rows.value
-  return rows.value.filter(
-      (r) =>
-          r.id.toLowerCase().includes(q) ||
-          r.picker.toLowerCase().includes(q) ||
-          r.notes.toLowerCase().includes(q)
-  )
-})
+function goToOrder(id: string) {
+  navigateTo(orderUrl(id))
+}
+
+function handleRowClick(event: MouseEvent, id: string) {
+  const target = event.target as HTMLElement | null
+  if (target?.closest(".inline-control")) {
+    return
+  }
+  goToOrder(id)
+}
+
+async function loadPickers() {
+  pickerError.value = ""
+  if (!canAssignPicker.value || !token.value) {
+    pickerOptions.value = []
+    return
+  }
+
+  try {
+    const response = await $fetch<{ pickers: PickerFromApi[] }>(`${apiBase}/api/order/pickers`, {
+      headers: authHeaders.value
+    })
+    pickerOptions.value = response.pickers ?? []
+  } catch {
+    pickerError.value = "Failed to load picker list."
+    pickerOptions.value = []
+  }
+}
+
+function setRowUpdating(orderId: string, value: boolean) {
+  rowUpdating.value = {
+    ...rowUpdating.value,
+    [orderId]: value
+  }
+}
+
+function setRowError(orderId: string, errorMessage = "") {
+  rowErrors.value = {
+    ...rowErrors.value,
+    [orderId]: errorMessage
+  }
+}
+
+async function patchOrder(orderId: string, body: Record<string, string | null>) {
+  if (!token.value) {
+    setRowError(orderId, "You must be logged in.")
+    return
+  }
+
+  setRowUpdating(orderId, true)
+  setRowError(orderId, "")
+
+  try {
+    await $fetch(`${apiBase}/api/order/${encodeURIComponent(orderId)}`, {
+      method: "PATCH",
+      headers: authHeaders.value,
+      body
+    })
+    await refresh()
+  } catch (err: any) {
+    const message = err?.data?.error ?? "Update failed."
+    setRowError(orderId, message)
+  } finally {
+    setRowUpdating(orderId, false)
+  }
+}
+
+async function onStatusChanged(orderId: string, event: Event) {
+  if (!canEditStatusAndPriority.value) return
+  const value = (event.target as HTMLSelectElement).value as OrderStatus
+  await patchOrder(orderId, { status: value })
+}
+
+async function onPriorityChanged(orderId: string, event: Event) {
+  if (!canEditStatusAndPriority.value) return
+  const value = (event.target as HTMLSelectElement).value as OrderPriority
+  await patchOrder(orderId, { priority: value })
+}
+
+async function onPickerChanged(orderId: string, event: Event) {
+  if (!canAssignPicker.value) return
+  const pickerId = (event.target as HTMLSelectElement).value
+  await patchOrder(orderId, { picker_id: pickerId || null })
+}
+
+watch([canAssignPicker, token], async () => {
+  await loadPickers()
+}, { immediate: true })
 </script>
 
 <template>
@@ -123,37 +183,67 @@ const filteredRows = computed(() => {
 
       <p v-if="pending" class="loading">Loading...</p>
       <p v-else-if="error" class="error">Failed to load orders.</p>
+      <p v-else-if="pickerError" class="error">{{ pickerError }}</p>
 
       <div v-else class="table-wrap">
         <table>
           <OverviewOrdersTableHeader />
           <tbody>
-          <tr v-for="row in filteredRows" :key="row.id" @click="goToOrder(row.id)"
-              class="clickable-row">
-            <td>{{ row.id }}</td>
-            <td>
-              <UiPillBadge :label="row.priority" :tone="row.priorityClass as 'high' | 'medium' | 'low'" />
-            </td>
-            <td>
-              <UiPillBadge
-                  :label="row.status"
-                  :tone="row.statusClass as 'completed' | 'picking' | 'open'"
-                  :icon="row.statusClass === 'completed' ? 'check' : row.statusClass === 'picking' ? 'picking' : 'open'"
-              />
-            </td>
-            <td class="picker">{{ row.picker || '—' }}</td>
-            <td class="numeric">{{ row.items }}</td>
-            <td class="numeric">
-                <span v-if="row.itemsWithIssue > 0" class="issue-count">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M12 4.5L2.5 20h19L12 4.5zm0 3.3l6.4 10.9H5.6L12 7.8zm-1.1 3.2h2.2v4.5h-2.2V11zm0 5.8h2.2V19h-2.2v-2.2z" />
-                  </svg>
-                  {{ row.itemsWithIssue }}
-                </span>
-              <span v-else>0</span>
-            </td>
-            <td class="notes">{{ row.notes }}</td>
-          </tr>
+            <tr
+              v-for="row in filteredRows"
+              :key="row.external_order_id"
+              class="clickable-row"
+              @click="handleRowClick($event, row.external_order_id)"
+            >
+              <td>{{ row.external_order_id }}</td>
+              <td>
+                <select
+                  class="table-select inline-control"
+                  :value="row.priority"
+                  :disabled="!canEditStatusAndPriority || rowUpdating[row.external_order_id]"
+                  @click.stop
+                  @change="onPriorityChanged(row.external_order_id, $event)"
+                >
+                  <option v-for="option in PRIORITY_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
+                </select>
+              </td>
+              <td>
+                <select
+                  class="table-select inline-control"
+                  :value="row.status"
+                  :disabled="!canEditStatusAndPriority || rowUpdating[row.external_order_id]"
+                  @click.stop
+                  @change="onStatusChanged(row.external_order_id, $event)"
+                >
+                  <option v-for="option in STATUS_OPTIONS" :key="option.value" :value="option.value">{{ option.label }}</option>
+                </select>
+              </td>
+              <td class="picker">
+                <template v-if="canAssignPicker">
+                  <select
+                    class="table-select inline-control"
+                    :value="row.picker_id ?? ''"
+                    :disabled="rowUpdating[row.external_order_id]"
+                    @click.stop
+                    @change="onPickerChanged(row.external_order_id, $event)"
+                  >
+                    <option value="">Unassigned</option>
+                    <option v-for="picker in pickerOptions" :key="picker.id" :value="picker.id">{{ picker.name }}</option>
+                  </select>
+                </template>
+                <template v-else>
+                  {{ row.picker_name || "Unassigned" }}
+                </template>
+              </td>
+              <td class="numeric">{{ row.items?.length ?? 0 }}</td>
+              <td class="numeric">0</td>
+              <td class="notes">
+                <span class="service-tag">{{ row.service }}</span>
+              </td>
+            </tr>
+            <tr v-for="row in filteredRows" :key="`${row.external_order_id}-error`" v-show="rowErrors[row.external_order_id]">
+              <td colspan="7" class="row-error">{{ rowErrors[row.external_order_id] }}</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -178,7 +268,7 @@ const filteredRows = computed(() => {
 
 .overview-content {
   width: 100%;
-  max-width: 1100px;
+  max-width: 1160px;
 }
 
 h1 {
@@ -230,6 +320,16 @@ tbody tr:hover {
   background: #fafafa;
 }
 
+.table-select {
+  min-height: 34px;
+  min-width: 120px;
+  border: 1px solid #d2dae7;
+  border-radius: 8px;
+  background: #fff;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
 .picker {
   font-weight: 600;
 }
@@ -238,27 +338,32 @@ tbody tr:hover {
   font-weight: 600;
 }
 
-.issue-count {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: #d92626;
-  font-weight: 600;
-}
-
-.issue-count svg {
-  width: 18px;
-  height: 18px;
-  min-width: 18px;
-  min-height: 18px;
-  flex: 0 0 18px;
-  fill: #ff2a22;
-}
-
 .notes {
-  font-weight: 600;
   text-align: left;
   padding-left: 24px;
+}
+
+.service-tag {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  border-radius: 999px;
+  background: #edf2f9;
+  padding: 0 10px;
+  font-size: 12px;
+  color: #27426b;
+  text-transform: capitalize;
+}
+
+.row-error {
+  text-align: left;
+  color: #d92626;
+  background: #fff5f5;
+  font-weight: 600;
+}
+
+.clickable-row {
+  cursor: pointer;
 }
 
 @media (max-width: 1500px) {
@@ -289,10 +394,5 @@ tbody tr:hover {
   .notes {
     padding-left: 12px;
   }
-
-  .clickable-row {
-    cursor: pointer;
-  }
 }
 </style>
-

@@ -145,16 +145,32 @@ namespace Design_proj.Migrations
                         .HasPrecision(10, 3)
                         .HasColumnType("numeric(10,3)");
 
+                    b.Property<string>("PickerId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
                     b.Property<string>("Service")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<decimal>("Subtotal")
                         .HasPrecision(10, 3)
                         .HasColumnType("numeric(10,3)");
 
                     b.HasKey("ExternalOrderId");
+
+                    b.HasIndex("PickerId");
 
                     b.ToTable("orders", (string)null);
                 });
@@ -230,6 +246,16 @@ namespace Design_proj.Migrations
                         .IsUnique();
 
                     b.ToTable("users", (string)null);
+                });
+
+            modelBuilder.Entity("Design_proj.Models.Order", b =>
+                {
+                    b.HasOne("Design_proj.Models.User", "Picker")
+                        .WithMany()
+                        .HasForeignKey("PickerId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Picker");
                 });
 
             modelBuilder.Entity("Design_proj.Models.Issue", b =>

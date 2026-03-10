@@ -10,6 +10,7 @@ public class OrderSelectors(AppDbContext dbContext)
     {
         return await dbContext.Orders
             .AsNoTracking()
+            .Include(o => o.Picker)
             .Include(o => o.OrderItems)
             .ThenInclude(oi => oi.Item)
             .FirstOrDefaultAsync(o => o.ExternalOrderId == externalOrderId, cancellationToken);
@@ -19,6 +20,7 @@ public class OrderSelectors(AppDbContext dbContext)
     {
         return await dbContext.Orders
             .AsNoTracking()
+            .Include(o => o.Picker)
             .Include(o => o.OrderItems)
             .ThenInclude(oi => oi.Item)
             .OrderByDescending(o => o.OrderDate)
