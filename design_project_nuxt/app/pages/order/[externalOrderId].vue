@@ -41,10 +41,10 @@ function statusIcon(status?: string): "check" | "picking" | "open" {
 
       <div v-else class="details-wrap">
         <div class="summary-grid">
-          <p><span class="label">Order date:</span> {{ order?.order_date }}</p>
-          <p><span class="label">Client:</span> {{ order?.customer }}</p>
-          <p><span class="label">Service:</span> {{ order?.service }}</p>
-          <p><span class="label">Quantity:</span> {{ totalQuantity }}</p>
+          <span class="label">Order date:</span> <span>{{ order?.order_date }}</span>
+          <span class="label">Client:</span>     <span>{{ order?.customer }}</span>
+          <span class="label">Service:</span>    <span>{{ order?.service }}</span>
+          <span class="label">Quantity:</span>   <span>{{ totalQuantity }}</span>
         </div>
 
         <div class="table-wrap">
@@ -121,7 +121,8 @@ h1 {
 
 .summary-grid {
   display: grid;
-  gap: 8px 24px;
+  grid-template-columns: auto 1fr;
+  gap: 16px 24px;
   font-size: 15px;
   font-weight: 600;
 }
@@ -173,7 +174,7 @@ tbody tr:hover {
 }
 
 .numeric {
-  font-weight: 600;
+  font-weight: 100;
 }
 
 .refresh-btn {
