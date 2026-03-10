@@ -30,13 +30,6 @@ public static class OrderMapping
         );
     }
 
-    public static ItemDto ToDto(this Item item)
-    {
-        return new ItemDto(
-            item.ItemId,
-            item.ItemName,
-            item.Price
-        );
-    }
+
 
 }
