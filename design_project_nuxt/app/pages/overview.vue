@@ -68,6 +68,12 @@ const filteredRows = computed(() => {
   )
 })
 
+const rowClass = (row: OrderFromApi) => {
+  return {
+    "row-canceled": row.status === "Canceled"
+  }
+}
+
 const orderUrl = (externalOrderId: string) => `/order/${encodeURIComponent(externalOrderId)}`
 
 function openCreateOrderModal() {
@@ -154,6 +160,16 @@ async function patchOrder(orderId: string, body: Record<string, string | null>) 
 async function onStatusChanged(orderId: string, event: Event) {
   if (!canEditStatusAndPriority.value) return
   const value = (event.target as HTMLSelectElement).value as OrderStatus
+
+  if (value === "Canceled") {
+    const confirmed = window.confirm("Are you sure you want to cancel this order?")
+    if (!confirmed) {
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
+  }
+
   await patchOrder(orderId, { status: value })
 }
 
@@ -193,6 +209,7 @@ watch([canAssignPicker, token], async () => {
               v-for="row in filteredRows"
               :key="row.external_order_id"
               class="clickable-row"
+              :class="rowClass(row)"
               @click="handleRowClick($event, row.external_order_id)"
             >
               <td>{{ row.external_order_id }}</td>
@@ -364,6 +381,16 @@ tbody tr:hover {
 
 .clickable-row {
   cursor: pointer;
+}
+
+.row-canceled {
+  background: #e0e0e0 !important;
+  color: #8a8a8a;
+}
+
+.row-canceled select,
+.row-canceled .service-tag {
+  opacity: 0.6;
 }
 
 @media (max-width: 1500px) {
