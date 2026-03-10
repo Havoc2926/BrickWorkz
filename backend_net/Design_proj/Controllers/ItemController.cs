@@ -44,4 +44,17 @@ public class ItemController(ItemService itemService, ItemSelectors itemSelectors
             return BadRequest(new { error = "Item with this item_id already exists." });
         }
     }
+
+    [HttpGet("{itemId}")]
+    public async Task<ActionResult<ItemDto>> ItemDetail(string itemId, CancellationToken cancellationToken)
+    {
+        var item = await itemSelectors.GetItemByItemIdAsync(itemId, cancellationToken);
+
+        if (item is null)
+        {
+            return NotFound(new { error = "Item not found" });
+        }
+
+        return Ok(item.ToDto());
+    }
 }
