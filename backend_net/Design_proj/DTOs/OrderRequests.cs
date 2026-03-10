@@ -72,10 +72,31 @@ public class CreateOrderRequest
     [Required]
     [JsonPropertyName("currency")]
     public string Currency { get; set; } = string.Empty;
+    
+    [JsonPropertyName("status")]
+    public string? Status { get; set; }
+    
+    [JsonPropertyName("priority")]
+    public string? Priority { get; set; }
+    
+    [JsonPropertyName("picker_id")]
+    public string? PickerId { get; set; }
 
     [Required]
     [JsonPropertyName("line_items")]
     public List<CreateOrderLineItemRequest> LineItems { get; set; } = [];
+}
+
+public class UpdateOrderMetadataRequest
+{
+    [JsonPropertyName("status")]
+    public string? Status { get; set; }
+    
+    [JsonPropertyName("priority")]
+    public string? Priority { get; set; }
+    
+    [JsonPropertyName("picker_id")]
+    public string? PickerId { get; set; }
 }
 
 public class CreateOrderLineItemRequest
