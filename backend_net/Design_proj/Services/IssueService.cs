@@ -8,12 +8,26 @@ namespace Design_proj.Services;
 public class IssueService(AppDbContext dbContext)
 {
 
-    public async Task<List<Issue>> GetAllIssuesAsync(CancellationToken cancellationToken)
+    public async Task<List<Issue>> GetAllIssuesAsync(string? status, CancellationToken cancellationToken)
     {
-        return await dbContext.Issues.AsNoTracking().OrderByDescending(i => i.CreatedAt).ToListAsync(cancellationToken);
+        var query = dbContext.Issues
+            .AsNoTracking()
+            .OrderByDescending(i => i.CreatedAt)
+            .AsQueryable();
+
+        var parsedStatus = ParseStatusFilter(status);
+        if (parsedStatus.HasValue)
+        {
+            query = query.Where(i => i.Status == parsedStatus.Value);
+        }
+
+        return await query.ToListAsync(cancellationToken);
     }
     
-    public async Task<List<Issue>> GetIssuesByOrderAsync(string externalOrderId, CancellationToken cancellationToken)
+    public async Task<List<Issue>> GetIssuesByOrderAsync(
+        string externalOrderId,
+        string? status,
+        CancellationToken cancellationToken)
     {
         var orderExists = await dbContext.Orders
             .AnyAsync(o => o.ExternalOrderId == externalOrderId, cancellationToken);
@@ -23,11 +37,19 @@ public class IssueService(AppDbContext dbContext)
             throw new KeyNotFoundException("Order not found.");
         }
 
-        return await dbContext.Issues
+        var query = dbContext.Issues
             .AsNoTracking()
             .Where(i => i.ExternalOrderId == externalOrderId)
             .OrderByDescending(i => i.CreatedAt)
-            .ToListAsync(cancellationToken);
+            .AsQueryable();
+
+        var parsedStatus = ParseStatusFilter(status);
+        if (parsedStatus.HasValue)
+        {
+            query = query.Where(i => i.Status == parsedStatus.Value);
+        }
+
+        return await query.ToListAsync(cancellationToken);
     }
     
     public async Task<Issue> CreateIssueAsync(string externalOrderId, string createdByUserId,
@@ -94,6 +116,21 @@ public class IssueService(AppDbContext dbContext)
         await dbContext.SaveChangesAsync(cancellationToken);
 
         return issue;
+    }
+    
+    private static IssueStatus? ParseStatusFilter(string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status))
+        {
+            return null;
+        }
+
+        if (!Enum.TryParse<IssueStatus>(status, true, out var parsedStatus))
+        {
+            throw new InvalidOperationException("Invalid issue status filter.");
+        }
+
+        return parsedStatus;
     }
     
 }

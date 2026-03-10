@@ -14,21 +14,37 @@ namespace Design_Proj.Controllers;
 public class IssueController(IssueService issueService) : ControllerBase
 {
 
-    [Authorize(Roles="Admin")]
+    [Authorize(Roles = "Admin")]
     [HttpGet("/api/issues")]
-    public async Task<ActionResult<IEnumerable<object>>> GetAllIssues(CancellationToken cancellationToken)
-    {
-        var issues = await issueService.GetAllIssuesAsync(cancellationToken);
-        return Ok(issues.Select(ToResponse));
-    }
-    
-    [HttpGet]
-    public async Task<ActionResult<IEnumerable<object>>> GetIssuesByOrder(string externalOrderId, CancellationToken cancellationToken)
+    public async Task<ActionResult<IEnumerable<object>>> GetAllIssues(
+        [FromQuery] string? status,
+        CancellationToken cancellationToken)
     {
         try
         {
-            var issues = await issueService.GetIssuesByOrderAsync(externalOrderId, cancellationToken);
+            var issues = await issueService.GetAllIssuesAsync(status, cancellationToken);
             return Ok(issues.Select(ToResponse));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+    
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<object>>> GetIssuesByOrder(
+        string externalOrderId,
+        [FromQuery] string? status,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var issues = await issueService.GetIssuesByOrderAsync(externalOrderId, status, cancellationToken);
+            return Ok(issues.Select(ToResponse));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
         }
         catch (KeyNotFoundException ex)
         {
