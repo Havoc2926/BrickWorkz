@@ -1,6 +1,28 @@
 <script setup lang="ts">
 const route = useRoute()
 const sidebarCollapsed = ref(false)
+const userRole = ref<string | null>(null)
+
+onMounted(() => {
+  try {
+    const raw = localStorage.getItem("user")
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      userRole.value = parsed?.role ?? null
+    }
+  } catch {
+    userRole.value = null
+  }
+})
+
+const isAdmin = computed(() => userRole.value === "Admin")
+
+function logout() {
+  localStorage.removeItem("token")
+  localStorage.removeItem("user")
+  sessionStorage.clear()
+  navigateTo("/")
+}
 </script>
 
 <template>
@@ -38,6 +60,12 @@ const sidebarCollapsed = ref(false)
           </svg>
           <span class="nav-label">My orders</span>
         </NuxtLink>
+        <NuxtLink v-if="isAdmin" to="/register" class="nav-item" style="color:#ffffff;text-decoration:none;" :class="{ active: route.path === '/register' }">
+          <svg class="nav-icon nav-icon-star" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.6-6.3 4.6 2.3-7-6-4.6h7.6L12 2z" stroke="#ffffff" stroke-width="1.5" fill="none" stroke-linejoin="round" />
+          </svg>
+          <span class="nav-label">Register user</span>
+        </NuxtLink>
       </nav>
 
       <div class="sidebar-footer">
@@ -47,6 +75,9 @@ const sidebarCollapsed = ref(false)
     </aside>
 
     <main class="main-content">
+      <div class="top-bar">
+        <button type="button" class="logout-btn" @click="logout">Logout</button>
+      </div>
       <slot />
     </main>
   </div>
@@ -196,6 +227,30 @@ const sidebarCollapsed = ref(false)
   gap: 10px;
 }
 
+.logout-btn {
+  margin-left: auto;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 6px;
+  background: transparent;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.logout-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: #fff;
+}
+
+.logout-btn:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.65);
+  outline-offset: 2px;
+}
+
 .user-avatar {
   width: 56px;
   height: 56px;
@@ -225,6 +280,24 @@ const sidebarCollapsed = ref(false)
   background: #f6f6f6;
   overflow: auto;
 }
+
+.top-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 16px 24px 0;
+}
+
+.main-content .logout-btn {
+  border-color: rgba(39, 66, 107, 0.5);
+  color: #27426b;
+}
+
+.main-content .logout-btn:hover {
+  background: rgba(39, 66, 107, 0.08);
+  border-color: #27426b;
+}
+
 
 @media (max-width: 1440px) {
   .logo-main {
