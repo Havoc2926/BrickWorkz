@@ -121,15 +121,14 @@ h1 {
 
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px 24px;
   font-size: 15px;
   font-weight: 600;
 }
 
 .label {
-  color: #6f6f6f;
-  font-weight: 700;
+  color: #000000;
+  font-weight: 100;
 }
 
 .table-wrap {
