@@ -10,6 +10,7 @@ namespace Design_proj.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
+[Authorize]
 public class OrderController(
     OrderSelectors orderSelectors,
     OrderService orderService) : ControllerBase

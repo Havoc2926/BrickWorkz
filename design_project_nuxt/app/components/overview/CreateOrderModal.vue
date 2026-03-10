@@ -19,6 +19,7 @@ const modalPanelRef = ref<HTMLElement | null>(null)
 let previousFocused: HTMLElement | null = null
 const config = useRuntimeConfig()
 const apiBase = import.meta.server ? config.apiBaseInternal : config.public.apiBase
+const { authHeaders } = useAuthSession()
 
 const inventory = ref<InventoryItem[]>([])
 const isLoadingItems = ref(false)
@@ -163,6 +164,7 @@ async function submitCreateOrder() {
   try {
     await $fetch(`${apiBase}/api/order`, {
       method: 'POST',
+      headers: authHeaders.value,
       body: {
         external_order_id: generateExternalOrderId(),
         service: 'offline',

@@ -54,6 +54,12 @@ function logout() {
           </svg>
           <span class="nav-label">Orders overview</span>
         </NuxtLink>
+        <NuxtLink to="/order-history" class="nav-item" style="color:#ffffff;text-decoration:none;" :class="{ active: route.path === '/order-history' }">
+          <svg class="nav-icon nav-icon-star" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.6-6.3 4.6 2.3-7-6-4.6h7.6L12 2z" stroke="#ffffff" stroke-width="1.5" fill="none" stroke-linejoin="round" />
+          </svg>
+          <span class="nav-label">Order history</span>
+        </NuxtLink>
         <NuxtLink to="/my-orders" class="nav-item" style="color:#ffffff;text-decoration:none;" :class="{ active: route.path === '/my-orders' }">
           <svg class="nav-icon nav-icon-star" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.6-6.3 4.6 2.3-7-6-4.6h7.6L12 2z" stroke="#ffffff" stroke-width="1.5" fill="none" stroke-linejoin="round" />

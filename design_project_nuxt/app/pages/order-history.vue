@@ -1,0 +1,198 @@
+<script setup lang="ts">
+type OrderStatus = "Picked" | "InProgress" | "Canceled" | "Assigned" | "Delivering" | "Delivered"
+type OrderPriority = "High" | "Medium" | "Low"
+
+interface OrderFromApi {
+  external_order_id: string
+  service: string
+  order_date: string
+  customer: string
+  status: OrderStatus
+  priority: OrderPriority
+  picker_id: string | null
+  picker_name: string | null
+  items: { item_id: string; item_name: string; quantity: number; status: string }[]
+}
+
+const config = useRuntimeConfig()
+const apiBase = import.meta.server ? config.apiBaseInternal : config.public.apiBase
+
+const { data, pending, error } = await useFetch<{ orders: OrderFromApi[] }>(`${apiBase}/api/order`)
+
+const allRows = computed(() => data.value?.orders ?? [])
+const historyRows = computed(() =>
+  allRows.value.filter((row) => row.status !== "InProgress")
+)
+
+const searchQuery = ref("")
+
+const filteredRows = computed(() => {
+  const q = searchQuery.value.toLowerCase().trim()
+  if (!q) return historyRows.value
+
+  return historyRows.value.filter((r) =>
+    r.external_order_id.toLowerCase().includes(q)
+    || (r.picker_name ?? "").toLowerCase().includes(q)
+    || r.customer.toLowerCase().includes(q)
+  )
+})
+
+const orderUrl = (externalOrderId: string) => `/order/${encodeURIComponent(externalOrderId)}`
+
+function handleRowClick(id: string) {
+  navigateTo(orderUrl(id))
+}
+</script>
+
+<template>
+  <section class="history-page">
+    <div class="history-content">
+      <h1>Order history</h1>
+
+      <OverviewOrdersToolbar v-model="searchQuery" />
+
+      <p v-if="pending" class="loading">Loading...</p>
+      <p v-else-if="error" class="error">Failed to load orders.</p>
+
+      <div v-else class="table-wrap">
+        <table>
+          <OverviewOrdersTableHeader />
+          <tbody>
+            <tr
+              v-for="row in filteredRows"
+              :key="row.external_order_id"
+              class="clickable-row"
+              @click="handleRowClick(row.external_order_id)"
+            >
+              <td>{{ row.external_order_id }}</td>
+              <td>{{ row.priority }}</td>
+              <td>{{ row.status }}</td>
+              <td class="picker">{{ row.picker_name || "Unassigned" }}</td>
+              <td class="numeric">{{ row.items?.length ?? 0 }}</td>
+              <td class="numeric">0</td>
+              <td class="notes">
+                <span class="service-tag">{{ row.service }}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.history-page {
+  min-height: 100vh;
+  padding: 48px 56px;
+  box-sizing: border-box;
+  background: #f6f6f6;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.history-content {
+  width: 100%;
+  max-width: 1160px;
+}
+
+h1 {
+  margin: 0 0 32px;
+  color: #27426b;
+  font-size: 40px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.loading,
+.error {
+  margin: 24px 0;
+  font-size: 18px;
+}
+
+.error {
+  color: #ff2a22;
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+
+table {
+  width: 100%;
+  min-width: 980px;
+  border-collapse: collapse;
+  color: #0f0f0f;
+}
+
+tbody td {
+  height: 56px;
+  padding: 0 14px;
+  border-bottom: 1px solid #b4b4b4;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.picker {
+  font-weight: 600;
+}
+
+.numeric {
+  font-weight: 600;
+}
+
+.notes {
+  text-align: left;
+  padding-left: 24px;
+}
+
+.service-tag {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  border-radius: 999px;
+  background: #edf2f9;
+  padding: 0 10px;
+  font-size: 12px;
+  color: #27426b;
+  text-transform: capitalize;
+}
+
+.clickable-row {
+  cursor: pointer;
+}
+
+@media (max-width: 1500px) {
+  h1 {
+    font-size: 32px;
+  }
+
+  tbody td {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .history-page {
+    padding: 40px 24px;
+  }
+
+  h1 {
+    font-size: 28px;
+    margin-bottom: 24px;
+  }
+
+  tbody td {
+    font-size: 12px;
+    padding: 0 10px;
+  }
+
+  .notes {
+    padding-left: 12px;
+  }
+}
+</style>
+

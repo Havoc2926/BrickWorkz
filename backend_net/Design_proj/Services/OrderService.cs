@@ -104,34 +104,47 @@ public class OrderService(AppDbContext dbContext)
 
         if (isPicker)
         {
-            if (hasStatus || hasPriority)
+            if (hasPriority)
+            {
+                throw new UnauthorizedAccessException("Pickers cannot update order priority.");
+            }
+
+            if (string.IsNullOrWhiteSpace(userId))
             {
                 throw new UnauthorizedAccessException("Pickers can only assign themselves.");
             }
 
-            if (!hasPickerField || string.IsNullOrWhiteSpace(userId))
+            if (hasPickerField)
             {
-                throw new UnauthorizedAccessException("Pickers can only assign themselves.");
+                var requestedPickerId = NormalizePickerId(request.PickerId);
+                if (requestedPickerId != userId)
+                {
+                    throw new UnauthorizedAccessException("You can only assign yourself.");
+                }
+
+                if (!string.IsNullOrWhiteSpace(order.PickerId) && order.PickerId != userId)
+                {
+                    throw new UnauthorizedAccessException("Order is already assigned.");
+                }
+
+                if (string.IsNullOrWhiteSpace(order.PickerId))
+                {
+                    order.PickerId = userId;
+                    order.Status = OrderStatus.Assigned;
+                }
             }
 
-            var requestedPickerId = NormalizePickerId(request.PickerId);
-            if (requestedPickerId != userId)
+            if (hasStatus)
             {
-                throw new UnauthorizedAccessException("You can only assign yourself.");
+                if (order.PickerId != userId)
+                {
+                    throw new UnauthorizedAccessException("You can only update status for orders assigned to you.");
+                }
+
+                order.Status = ParseOrderStatus(request.Status, order.Status);
             }
 
-            if (!string.IsNullOrWhiteSpace(order.PickerId) && order.PickerId != userId)
-            {
-                throw new UnauthorizedAccessException("Order is already assigned.");
-            }
-
-            if (string.IsNullOrWhiteSpace(order.PickerId))
-            {
-                order.PickerId = userId;
-                order.Status = OrderStatus.Assigned;
-                await dbContext.SaveChangesAsync(cancellationToken);
-            }
-
+            await dbContext.SaveChangesAsync(cancellationToken);
             return order;
         }
 
