@@ -3,6 +3,7 @@ export default defineNuxtConfig({
   devServer: {
     port: 3000,
   },
+  
   vite: {
     server: {
       strictPort: true,
