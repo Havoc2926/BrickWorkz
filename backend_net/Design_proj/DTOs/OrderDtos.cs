@@ -34,6 +34,7 @@ public record PickerDto(
 public record OrderItemDto(
     [property: JsonPropertyName("item_id")] string ItemId,
     [property: JsonPropertyName("item_name")] string ItemName,
+    [property: JsonPropertyName("color_name")] string ColorName,
     [property: JsonPropertyName("quantity")] int Quantity,
     [property: JsonPropertyName("status")] string Status,
     [property: JsonPropertyName("price")] decimal Price

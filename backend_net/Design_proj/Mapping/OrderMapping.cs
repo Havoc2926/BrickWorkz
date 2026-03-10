@@ -11,6 +11,7 @@ public static class OrderMapping
             .Select(oi => new OrderItemDto(
                 oi.ItemId,
                 oi.Item.ItemName,
+                oi.Item.ColorName,
                 oi.Quantity,
                 oi.Status,
                 oi.Item.Price
