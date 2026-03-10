@@ -35,6 +35,7 @@ const historyRows = computed(() =>
 
 const searchQuery = ref("")
 const statusFilter = ref<OrderStatus | "All">("All")
+const showFilters = ref(false)
 
 const filteredRows = computed(() => {
   const q = searchQuery.value.toLowerCase().trim()
@@ -58,28 +59,32 @@ const orderUrl = (externalOrderId: string) => `/order/${encodeURIComponent(exter
 function handleRowClick(id: string) {
   navigateTo(orderUrl(id))
 }
+
+function toggleFilters() {
+  showFilters.value = !showFilters.value
+}
 </script>
 
 <template>
   <section class="history-page">
     <div class="history-content">
-      <div class="history-header">
-        <h1>Order history</h1>
-        <div class="filters">
-          <OverviewOrdersToolbar v-model="searchQuery" />
-          <label class="status-filter">
-            <span>Status</span>
-            <select v-model="statusFilter">
-              <option
-                v-for="option in STATUS_FILTER_OPTIONS"
-                :key="option.value"
-                :value="option.value"
-              >
-                {{ option.label }}
-              </option>
-            </select>
-          </label>
-        </div>
+      <h1>Order history</h1>
+
+      <OverviewOrdersToolbar v-model="searchQuery" @filter="toggleFilters" />
+
+      <div v-if="showFilters" class="history-filters">
+        <label class="status-filter">
+          <span>Status</span>
+          <select v-model="statusFilter">
+            <option
+              v-for="option in STATUS_FILTER_OPTIONS"
+              :key="option.value"
+              :value="option.value"
+            >
+              {{ option.label }}
+            </option>
+          </select>
+        </label>
       </div>
 
       <p v-if="pending" class="loading">Loading...</p>
@@ -126,16 +131,9 @@ function handleRowClick(id: string) {
   max-width: 1160px;
 }
 
-.history-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 24px;
-}
-
-.history-header h1 {
+h1 {
   margin: 0;
+  margin-bottom: 24px;
   color: #27426b;
   font-size: 40px;
   line-height: 1.1;
@@ -143,11 +141,12 @@ function handleRowClick(id: string) {
   letter-spacing: -0.02em;
 }
 
-.filters {
+.history-filters {
+  margin-bottom: 16px;
   display: flex;
   align-items: center;
   gap: 16px;
-}
+} 
 
 .status-filter {
   display: flex;
@@ -228,7 +227,7 @@ tbody td {
 }
 
 @media (max-width: 1500px) {
-  .history-header h1 {
+  h1 {
     font-size: 32px;
   }
 
@@ -242,18 +241,7 @@ tbody td {
     padding: 40px 24px;
   }
 
-  .history-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .filters {
-    width: 100%;
-    justify-content: space-between;
-    flex-wrap: wrap;
-  }
-
-  .history-header h1 {
+  h1 {
     font-size: 28px;
   }
 
