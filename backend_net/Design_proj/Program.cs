@@ -17,6 +17,7 @@ builder.Services.AddScoped<ItemSelectors>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<ItemService>();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<IssueService>();
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("NuxtDev", policy =>

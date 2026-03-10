@@ -9,6 +9,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Item> Items => Set<Item>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<User> Users => Set<User>();
+    public DbSet<Issue> Issues => Set<Issue>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -16,6 +17,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<Item>().ToTable("items");
         modelBuilder.Entity<OrderItem>().ToTable("order_items");
         modelBuilder.Entity<User>().ToTable("users");
+        modelBuilder.Entity<Issue>().ToTable("issues");
 
         modelBuilder.Entity<Order>()
             .Property(o => o.CreatedAt)
@@ -45,5 +47,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<User>().Property(u => u.Role).HasConversion<string>().HasMaxLength(20);
 
         modelBuilder.Entity<User>().HasIndex(u => u.Email).IsUnique();
+
+        modelBuilder.Entity<Issue>().Property(i => i.Status).HasConversion<string>().HasMaxLength(20);
+        
+        modelBuilder.Entity<Issue>().Property(i => i.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+        modelBuilder.Entity<Issue>().HasOne(i => i.Order).WithMany().HasForeignKey(i => i.ExternalOrderId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<Issue>().HasOne(i => i.CreatedByUser).WithMany().HasForeignKey(i => i.CreatedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Issue>().HasOne(i => i.OrderItem).WithMany().HasForeignKey(i => new { i.ExternalOrderId, i.ItemId })
+            .IsRequired(false).OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Issue>().HasIndex(i => i.ExternalOrderId);
+
+        modelBuilder.Entity<Issue>()
+            .HasIndex(i => new { i.ExternalOrderId, i.ItemId });
+
     }
 }
