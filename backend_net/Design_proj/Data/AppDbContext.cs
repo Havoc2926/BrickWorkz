@@ -21,6 +21,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<Order>()
             .Property(o => o.CreatedAt)
             .HasDefaultValueSql("CURRENT_TIMESTAMP");
+        
+        modelBuilder.Entity<Order>()
+            .Property(o => o.Status)
+            .HasConversion<string>()
+            .HasMaxLength(20);
+        
+        modelBuilder.Entity<Order>()
+            .Property(o => o.Priority)
+            .HasConversion<string>()
+            .HasMaxLength(10);
+        
+        modelBuilder.Entity<Order>()
+            .HasOne(o => o.Picker)
+            .WithMany()
+            .HasForeignKey(o => o.PickerId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         modelBuilder.Entity<OrderItem>()
             .HasKey(oi => new { oi.ExternalOrderId, oi.ItemId });

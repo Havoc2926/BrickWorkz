@@ -1,14 +1,34 @@
 <script setup lang="ts">
+interface OrderItemFromApi {
+  item_id: string
+  item_name: string
+  quantity: number
+  status: string
+}
+
+interface OrderFromApi {
+  external_order_id: string
+  service: string
+  order_date: string
+  customer: string
+  status: string
+  priority: string
+  picker_id: string | null
+  picker_name: string | null
+  items: OrderItemFromApi[]
+}
+
 const route = useRoute()
 const config = useRuntimeConfig()
 const apiBase = process.server ? config.apiBaseInternal : config.public.apiBase
+const { role, userId, authHeaders, token } = useAuthSession()
 
 const externalOrderId = computed(() => String(route.params.externalOrderId ?? ""))
-
-// Used to hide order(parent) details when the URL contains itemID, otherwise both level 2 and 3 would be showing.
 const showOrderDetails = computed(() => !route.params.itemId)
+const assigningToSelf = ref(false)
+const assignError = ref("")
 
-const { data, pending, error, refresh } = await useFetch(
+const { data, pending, error, refresh } = await useFetch<OrderFromApi>(
   () => `${apiBase}/api/order/${encodeURIComponent(externalOrderId.value)}`,
   { watch: [externalOrderId] }
 )
@@ -19,22 +39,41 @@ const totalQuantity = computed(() =>
   items.value.reduce((sum: number, item: { quantity?: number }) => sum + (item.quantity ?? 0), 0)
 )
 
-/**
- * Builds the route to the item details page.
- * @param itemId selected item id
- */
-function itemUrl(itemId: number) {
+const canSelfAssign = computed(() => {
+  const roleValue = role.value?.toLowerCase()
+  return roleValue === "picker" && !order.value?.picker_id && Boolean(userId.value)
+})
+
+function itemUrl(itemId: string) {
   return `/order/${encodeURIComponent(externalOrderId.value)}/item/${encodeURIComponent(itemId)}`
 }
 
-/**
- * Navigates to the selected item's page when a row is clicked.
- * @param itemId selected item id
- */
-function goToItem(itemId: number){
+function goToItem(itemId: string) {
   navigateTo(itemUrl(itemId))
 }
 
+async function assignToSelf() {
+  if (!canSelfAssign.value || !userId.value || !token.value) return
+
+  assigningToSelf.value = true
+  assignError.value = ""
+
+  try {
+    await $fetch(`${apiBase}/api/order/${encodeURIComponent(externalOrderId.value)}`, {
+      method: "PATCH",
+      headers: authHeaders.value,
+      body: {
+        picker_id: userId.value
+      }
+    })
+
+    await refresh()
+  } catch (err: any) {
+    assignError.value = err?.data?.error ?? "Failed to assign this order."
+  } finally {
+    assigningToSelf.value = false
+  }
+}
 </script>
 
 <template>
@@ -49,13 +88,27 @@ function goToItem(itemId: number){
         <p>Order date: {{ order?.order_date }}</p>
         <p>Client: {{ order?.customer }}</p>
         <p>Service: {{ order?.service }}</p>
+        <p>Status: {{ order?.status }}</p>
+        <p>Priority: {{ order?.priority }}</p>
+        <p>Assigned picker: {{ order?.picker_name || "Unassigned" }}</p>
         <p>Quantity: {{ totalQuantity }}</p>
 
+        <button
+          v-if="canSelfAssign"
+          type="button"
+          :disabled="assigningToSelf"
+          @click="assignToSelf"
+        >
+          {{ assigningToSelf ? "Assigning..." : "Assign to me" }}
+        </button>
+        <p v-if="assignError">{{ assignError }}</p>
+
         <ul>
-          <li v-for="item in items" 
-              :key="`${externalOrderId}-${item.item_id}`"
-              class = "clickable-item"
-              @click="goToItem(item.item_id)"
+          <li
+            v-for="item in items"
+            :key="`${externalOrderId}-${item.item_id}`"
+            class="clickable-item"
+            @click="goToItem(item.item_id)"
           >
             {{ item.item_name }} ({{ item.item_id }}) x{{ item.quantity }} - {{ item.status }}
           </li>

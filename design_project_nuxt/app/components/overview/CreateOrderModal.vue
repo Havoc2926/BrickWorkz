@@ -168,6 +168,7 @@ async function submitCreateOrder() {
         service: 'offline',
         order_date: orderDate,
         customer: assignedPicker.value.trim(),
+        priority: priority.value,
         subtotal: Number(totalAmount.value.toFixed(3)),
         grand_total: Number(totalAmount.value.toFixed(3)),
         payment: 0,

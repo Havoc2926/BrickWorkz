@@ -3,9 +3,6 @@ export default defineNuxtConfig({
   devServer: {
     port: 3000,
   },
-  routeRules: {
-    '/': { redirect: '/overview' }
-  },
   vite: {
     server: {
       strictPort: true,
