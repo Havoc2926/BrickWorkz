@@ -4,6 +4,7 @@ definePageMeta({ middleware: ["auth"] })
 interface OrderItemFromApi {
   item_id: string
   item_name: string
+  color_name: string
   quantity: number
   status: string
 }
@@ -51,18 +52,42 @@ const canSelfAssign = computed(() => {
   return roleValue === "picker" && !order.value?.picker_id && Boolean(userId.value)
 })
 
-function statusTone(status?: string): "completed" | "picking" | "open" {
-  const s = status?.toLowerCase() ?? ""
-  if (s === "completed") return "completed"
-  if (s === "picking" || s === "in progress" || s === "pending") return "picking"
-  return "open"
-}
+const formattedOrderDate = computed(() => {
+  if (!order.value?.order_date) return "—"
+  const d = new Date(order.value.order_date)
+  const date = d.toLocaleDateString("en-GB")          // dd/mm/yyyy
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) // hh:mm
+  return `${date}, ${time}`
+})
 
-function statusIcon(status?: string): "check" | "picking" | "open" {
-  const tone = statusTone(status)
-  if (tone === "completed") return "check"
-  if (tone === "picking") return "picking"
-  return "open"
+const STATUS_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: "Picked",     label: "Picked"      },
+  { value: "InProgress", label: "In progress" },
+  { value: "Canceled",   label: "Canceled"    },
+  { value: "Assigned",   label: "Assigned"    },
+  { value: "Delivering", label: "Delivering"  },
+  { value: "Delivered",  label: "Delivered"   }
+]
+
+const patchingStatus = ref(false)
+const patchStatusError = ref("")
+
+async function onStatusChanged(event: Event) {
+  const value = (event.target as HTMLSelectElement).value
+  patchingStatus.value = true
+  patchStatusError.value = ""
+  try {
+    await $fetch(`${apiBase}/api/order/${encodeURIComponent(externalOrderId.value)}`, {
+      method: "PATCH",
+      headers: authHeaders.value,
+      body: { status: value }
+    })
+    await refresh()
+  } catch (err: any) {
+    patchStatusError.value = err?.data?.error ?? "Failed to update status."
+  } finally {
+    patchingStatus.value = false
+  }
 }
 
 function itemUrl(itemId: string) {
@@ -105,13 +130,26 @@ async function assignToSelf() {
 
         <div v-else class="details-wrap">
           <div class="summary-grid">
-            <span class="label">Order date:</span>  <span>{{ order?.order_date }}</span>
+            <span class="label">Order date:</span>  <span>{{ formattedOrderDate }}</span>
             <span class="label">Client:</span>       <span>{{ order?.customer }}</span>
             <span class="label">Service:</span>      <span>{{ order?.service }}</span>
-            <span class="label">Status:</span>       <span>{{ order?.status }}</span>
             <span class="label">Priority:</span>     <span>{{ order?.priority }}</span>
             <span class="label">Picker:</span>       <span>{{ order?.picker_name || "Unassigned" }}</span>
             <span class="label">Quantity:</span>     <span>{{ totalQuantity }}</span>
+            <span class="label">Status:</span>
+            <span>
+              <select
+                  class="table-select summary-select"
+                  :value="order?.status"
+                  :disabled="patchingStatus"
+                  @change="onStatusChanged($event)"
+              >
+                <option v-for="option in STATUS_OPTIONS" :key="option.value" :value="option.value">
+                  {{ option.label }}
+                </option>
+              </select>
+              <span v-if="patchStatusError" class="error">{{ patchStatusError }}</span>
+            </span>
           </div>
 
           <div v-if="canSelfAssign" class="assign-wrap">
@@ -128,14 +166,6 @@ async function assignToSelf() {
 
           <div class="table-wrap">
             <table>
-              <thead>
-              <tr>
-                <th>Item name</th>
-                <th>Item ID</th>
-                <th>Quantity</th>
-                <th>Status</th>
-              </tr>
-              </thead>
               <tbody>
               <tr
                   v-for="item in items"
@@ -144,15 +174,8 @@ async function assignToSelf() {
                   @click="goToItem(item.item_id)"
               >
                 <td>{{ item.item_name }}</td>
-                <td>{{ item.item_id }}</td>
-                <td class="numeric">{{ item.quantity }}</td>
-                <td>
-                  <UiPillBadge
-                      :label="item.status"
-                      :tone="statusTone(item.status)"
-                      :icon="statusIcon(item.status)"
-                  />
-                </td>
+                <td>{{ item.color_name }}</td>
+                <td class="numeric">{{ item.quantity }} pcs.</td>
               </tr>
               </tbody>
             </table>
@@ -254,14 +277,15 @@ h1 {
 table {
   width: 100%;
   min-width: 680px;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0 14px;
   color: #0f0f0f;
 }
 
 thead th {
   height: 44px;
   padding: 0 14px;
-  border-bottom: 1px solid #b4b4b4;
+  border-bottom: 1px solid #d0d0d0;
   text-align: center;
   font-size: 13px;
   color: #666666;
@@ -270,12 +294,26 @@ thead th {
 }
 
 tbody td {
-  height: 56px;
-  padding: 0 14px;
-  border-bottom: 1px solid #b4b4b4;
-  text-align: center;
+  height: 64px;
+  padding: 0 18px;
+  border-top: 1px solid #d0d0d0;
+  border-bottom: 1px solid #d0d0d0;
+  background: #f6f6f6;
+  text-align: left;
   font-size: 14px;
   font-weight: 500;
+}
+
+tbody td:first-child {
+  border-left: 1px solid #d0d0d0;
+  border-top-left-radius: 6px;
+  border-bottom-left-radius: 6px;
+}
+
+tbody td:last-child {
+  border-right: 1px solid #d0d0d0;
+  border-top-right-radius: 6px;
+  border-bottom-right-radius: 6px;
 }
 
 tbody tr {
@@ -292,6 +330,7 @@ tbody tr {
 
 .numeric {
   font-weight: 100;
+  text-align: right;
 }
 
 .refresh-btn {
@@ -339,4 +378,25 @@ tbody tr {
     padding: 0 10px;
   }
 }
+
+.table-select {
+  min-height: 34px;
+  min-width: 120px;
+  border: 1px solid #d2dae7;
+  border-radius: 8px;
+  background: #fff;
+  padding: 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.table-select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.summary-select {
+  margin-top: -4px;
+}
+
 </style>
