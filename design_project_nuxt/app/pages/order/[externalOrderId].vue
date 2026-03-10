@@ -1,4 +1,6 @@
 <script setup lang="ts">
+definePageMeta({ middleware: ["auth"] })
+
 interface OrderItemFromApi {
   item_id: string
   item_name: string
@@ -22,6 +24,7 @@ const route = useRoute()
 const config = useRuntimeConfig()
 const apiBase = process.server ? config.apiBaseInternal : config.public.apiBase
 const { role, userId, authHeaders, token } = useAuthSession()
+const authHeaderValue = computed(() => authHeaders.value)
 
 const externalOrderId = computed(() => String(route.params.externalOrderId ?? ""))
 const showOrderDetails = computed(() => !route.params.itemId)
@@ -30,7 +33,11 @@ const assignError = ref("")
 
 const { data, pending, error, refresh } = await useFetch<OrderFromApi>(
   () => `${apiBase}/api/order/${encodeURIComponent(externalOrderId.value)}`,
-  { watch: [externalOrderId] }
+  {
+    headers: authHeaderValue,
+    watch: [externalOrderId, authHeaderValue],
+    server: false
+  }
 )
 
 const order = computed(() => data.value ?? null)

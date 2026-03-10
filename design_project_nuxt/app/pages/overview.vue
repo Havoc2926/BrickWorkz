@@ -1,4 +1,6 @@
 <script setup lang="ts">
+definePageMeta({ middleware: ["auth"] })
+
 type OrderStatus = "Picked" | "InProgress" | "Canceled" | "Assigned" | "Delivering" | "Delivered"
 type OrderPriority = "High" | "Medium" | "Low"
 
@@ -37,8 +39,16 @@ const PRIORITY_OPTIONS: Array<{ value: OrderPriority; label: string }> = [
 const config = useRuntimeConfig()
 const apiBase = import.meta.server ? config.apiBaseInternal : config.public.apiBase
 const { role, authHeaders, token } = useAuthSession()
+const authHeaderValue = computed(() => authHeaders.value)
 
-const { data, pending, error, refresh } = await useFetch<{ orders: OrderFromApi[] }>(`${apiBase}/api/order`)
+const { data, pending, error, refresh } = await useFetch<{ orders: OrderFromApi[] }>(
+  `${apiBase}/api/order`,
+  {
+    headers: authHeaderValue,
+    watch: [authHeaderValue],
+    server: false
+  }
+)
 const rows = computed(() => data.value?.orders ?? [])
 const canAssignPicker = computed(() => {
   const roleValue = role.value?.toLowerCase()
