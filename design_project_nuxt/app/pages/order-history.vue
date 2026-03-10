@@ -14,6 +14,15 @@ interface OrderFromApi {
   items: { item_id: string; item_name: string; quantity: number; status: string }[]
 }
 
+const STATUS_FILTER_OPTIONS: Array<{ value: OrderStatus | "All"; label: string }> = [
+  { value: "All", label: "All statuses" },
+  { value: "Picked", label: "Picked" },
+  { value: "Assigned", label: "Assigned" },
+  { value: "Delivering", label: "Delivering" },
+  { value: "Delivered", label: "Delivered" },
+  { value: "Canceled", label: "Canceled" }
+]
+
 const config = useRuntimeConfig()
 const apiBase = import.meta.server ? config.apiBaseInternal : config.public.apiBase
 
@@ -25,12 +34,19 @@ const historyRows = computed(() =>
 )
 
 const searchQuery = ref("")
+const statusFilter = ref<OrderStatus | "All">("All")
 
 const filteredRows = computed(() => {
   const q = searchQuery.value.toLowerCase().trim()
-  if (!q) return historyRows.value
 
-  return historyRows.value.filter((r) =>
+  let base = historyRows.value
+  if (statusFilter.value !== "All") {
+    base = base.filter((r) => r.status === statusFilter.value)
+  }
+
+  if (!q) return base
+
+  return base.filter((r) =>
     r.external_order_id.toLowerCase().includes(q)
     || (r.picker_name ?? "").toLowerCase().includes(q)
     || r.customer.toLowerCase().includes(q)
@@ -47,9 +63,24 @@ function handleRowClick(id: string) {
 <template>
   <section class="history-page">
     <div class="history-content">
-      <h1>Order history</h1>
-
-      <OverviewOrdersToolbar v-model="searchQuery" />
+      <div class="history-header">
+        <h1>Order history</h1>
+        <div class="filters">
+          <OverviewOrdersToolbar v-model="searchQuery" />
+          <label class="status-filter">
+            <span>Status</span>
+            <select v-model="statusFilter">
+              <option
+                v-for="option in STATUS_FILTER_OPTIONS"
+                :key="option.value"
+                :value="option.value"
+              >
+                {{ option.label }}
+              </option>
+            </select>
+          </label>
+        </div>
+      </div>
 
       <p v-if="pending" class="loading">Loading...</p>
       <p v-else-if="error" class="error">Failed to load orders.</p>
@@ -95,13 +126,44 @@ function handleRowClick(id: string) {
   max-width: 1160px;
 }
 
-h1 {
-  margin: 0 0 32px;
+.history-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.history-header h1 {
+  margin: 0;
   color: #27426b;
   font-size: 40px;
   line-height: 1.1;
   font-weight: 800;
   letter-spacing: -0.02em;
+}
+
+.filters {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.status-filter {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  color: #555;
+}
+
+.status-filter select {
+  margin-top: 4px;
+  min-height: 32px;
+  border-radius: 8px;
+  border: 1px solid #d2dae7;
+  padding: 0 10px;
+  font-size: 13px;
+  background: #fff;
 }
 
 .loading,
@@ -166,7 +228,7 @@ tbody td {
 }
 
 @media (max-width: 1500px) {
-  h1 {
+  .history-header h1 {
     font-size: 32px;
   }
 
@@ -180,9 +242,19 @@ tbody td {
     padding: 40px 24px;
   }
 
-  h1 {
+  .history-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .filters {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  .history-header h1 {
     font-size: 28px;
-    margin-bottom: 24px;
   }
 
   tbody td {
