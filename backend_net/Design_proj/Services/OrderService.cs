@@ -248,4 +248,57 @@ public class OrderService(AppDbContext dbContext)
 
         throw new InvalidOperationException("Invalid order priority.");
     }
+
+    public async Task<OrderItem> UpdateOrderItemStatusAsync(
+        string externalOrderId,
+        string itemId,
+        UpdateOrderItemRequest request,
+        ClaimsPrincipal user,
+        CancellationToken cancellationToken)
+    {
+        var orderItem = await dbContext.OrderItems
+            .Include(oi => oi.Order)
+            .Include(oi => oi.Item)
+            .FirstOrDefaultAsync(
+                oi => oi.ExternalOrderId == externalOrderId && oi.ItemId == itemId,
+                cancellationToken);
+
+        if (orderItem is null)
+        {
+            throw new KeyNotFoundException("Item not found");
+        }
+
+        var role = user.FindFirstValue(ClaimTypes.Role);
+        var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+        var isAdminOrExpediter = role is nameof(UserRole.Admin) or nameof(UserRole.Expediter);
+        var isPicker = role == nameof(UserRole.Picker);
+
+        if (!isAdminOrExpediter && !isPicker)
+        {
+            throw new UnauthorizedAccessException("You are not allowed to update items.");
+        }
+
+        if (string.IsNullOrWhiteSpace(request.Status))
+        {
+            throw new InvalidOperationException("No status provided.");
+        }
+
+        if (isPicker)
+        {
+            if (string.IsNullOrWhiteSpace(userId))
+            {
+                throw new UnauthorizedAccessException("Pickers can only update items assigned to them.");
+            }
+
+            if (orderItem.Order.PickerId != userId)
+            {
+                throw new UnauthorizedAccessException("You can only update status for items assigned to you.");
+            }
+        }
+
+        orderItem.Status = request.Status.Trim();
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return orderItem;
+    }
 }

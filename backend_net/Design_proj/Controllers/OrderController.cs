@@ -98,4 +98,43 @@ public class OrderController(
         var pickers = await orderService.ListPickersAsync(cancellationToken);
         return Ok(new PickersResponseDto(pickers));
     }
+    
+    [Authorize(Roles = "Admin,Expediter,Picker")]
+    [HttpPatch("/order/{externalOrderId}/item/{itemId}")]
+    public async Task<ActionResult<OrderItemDto>> UpdateOrderItemStatus(
+        string externalOrderId,
+        string itemId,
+        [FromBody] UpdateOrderItemRequest request,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var _ = await orderService.UpdateOrderItemStatusAsync(
+                externalOrderId,
+                itemId,
+                request,
+                User,
+                cancellationToken);
+            var updatedOrderItem = await orderSelectors.GetOrderItemAsync(externalOrderId, itemId, cancellationToken);
+
+            if (updatedOrderItem is null)
+            {
+                return NotFound(new { error = "Item not found" });
+            }
+
+            return Ok(updatedOrderItem.ToDto());
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = ex.Message });
+        }
+    }
 }
