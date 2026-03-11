@@ -112,3 +112,10 @@ public class CreateOrderLineItemRequest
     [JsonPropertyName("status")]
     public string Status { get; set; } = string.Empty;
 }
+
+public class UpdateOrderItemRequest
+{
+    [Required]
+    [JsonPropertyName("status")]
+    public string Status { get; set; } = string.Empty;
+}

@@ -5,17 +5,22 @@ namespace Design_proj.Mapping;
 
 public static class OrderMapping
 {
+    public static OrderItemDto ToDto(this OrderItem orderItem)
+    {
+        return new OrderItemDto(
+            orderItem.ItemId,
+            orderItem.Item.ItemName,
+            orderItem.Item.ColorName,
+            orderItem.Quantity,
+            orderItem.Status,
+            orderItem.Item.Price
+        );
+    }
+
     public static OrderDto ToDto(this Order order)
     {
         var items = order.OrderItems
-            .Select(oi => new OrderItemDto(
-                oi.ItemId,
-                oi.Item.ItemName,
-                oi.Item.ColorName,
-                oi.Quantity,
-                oi.Status,
-                oi.Item.Price
-            ))
+            .Select(oi => oi.ToDto())
             .ToList();
 
         return new OrderDto(
@@ -34,7 +39,4 @@ public static class OrderMapping
             items
         );
     }
-
-
-
 }

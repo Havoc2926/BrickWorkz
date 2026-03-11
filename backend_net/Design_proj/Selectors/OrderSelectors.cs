@@ -27,4 +27,16 @@ public class OrderSelectors(AppDbContext dbContext)
             .Take(limit)
             .ToListAsync(cancellationToken);
     }
+    
+	/**
+	* Retrieves from the database a specific order item by external order ID and item ID.	
+	*/
+    public async Task<OrderItem?> GetOrderItemAsync(string externalOrderId, string itemId, CancellationToken cancellationToken)
+	{
+		return await dbContext.OrderItems
+            .AsNoTracking()
+            .Include(oi => oi.Order)
+            .Include(oi => oi.Item)
+            .FirstOrDefaultAsync(oi => oi.ExternalOrderId == externalOrderId && oi.ItemId == itemId, cancellationToken);
+	}
 }
