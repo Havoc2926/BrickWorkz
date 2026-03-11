@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// API contract for the item detail endpoint: GET /api/item/{itemId}
+definePageMeta({ middleware: ["auth"] })
+
 interface ItemFromApi {
   item_id: string
   item_type_id: string
@@ -13,48 +14,437 @@ interface ItemFromApi {
   price: number
 }
 
+interface OrderItemRef {
+  item_id: string
+}
+
+interface OrderFromApi {
+  items: OrderItemRef[]
+}
+
 const route = useRoute()
 const config = useRuntimeConfig()
 const apiBase = process.server ? config.apiBaseInternal : config.public.apiBase
+const { authHeaders } = useAuthSession()
 
-// itemId is read from the nested route: /order/[externalOrderId]/item/[itemId]
 const itemId = computed(() => String(route.params.itemId ?? ""))
+const externalOrderId = computed(() => String(route.params.externalOrderId ?? ""))
 
-// Fetch item details for the current route param.
-// The request automatically re-runs whenever itemId changes.
 const { data, pending, error, refresh } = await useFetch<ItemFromApi>(
   () => `${apiBase}/api/item/${encodeURIComponent(itemId.value)}`,
-  { watch: [itemId] }
+  {
+    headers: authHeaders,
+    watch: [itemId, authHeaders],
+    server: false
+  }
 )
 
-// Normalized value for template use.
+const { data: orderData } = await useFetch<OrderFromApi>(
+  () => `${apiBase}/api/order/${encodeURIComponent(externalOrderId.value)}`,
+  {
+    headers: authHeaders,
+    watch: [externalOrderId, authHeaders],
+    server: false
+  }
+)
+
 const item = computed(() => data.value ?? null)
+const orderItems = computed(() => orderData.value?.items ?? [])
+const currentItemIndex = computed(() =>
+  orderItems.value.findIndex(orderItem => orderItem.item_id === itemId.value)
+)
+const previousItemId = computed(() =>
+  currentItemIndex.value > 0 ? orderItems.value[currentItemIndex.value - 1]?.item_id ?? null : null
+)
+const nextItemId = computed(() =>
+  currentItemIndex.value >= 0 && currentItemIndex.value < orderItems.value.length - 1
+    ? orderItems.value[currentItemIndex.value + 1]?.item_id ?? null
+    : null
+)
+const patchingStatus = ref(false)
+const patchStatusError = ref("")
+
+const detailRows = computed(() => {
+  if (!item.value) return []
+
+  return [
+    { label: "Item name", value: item.value.item_name },
+    { label: "Item type", value: item.value.item_type_name },
+    // { label: "Item description", value: "N/A" },
+    // { label: "Part number", value: "N/A" },
+    { label: "Color", value: item.value.color_name },
+    { label: "Category", value: item.value.item_type_name },
+    { label: "Condition", value: item.value.condition },
+    // { label: "Quantity required", value: "N/A" },
+    // { label: "Remaining stock", value: "N/A" },
+    { label: "Location", value: item.value.lot_id || "N/A" },
+    { label: "Inventory", value: String(item.value.color_id) },
+    // { label: "Warnings", value: "N/A" },
+    { label: "Remarks", value: item.value.remarks || "N/A" },
+    { label: "Price", value: `${item.value.price}` }
+  ]
+})
+
+async function updateItemStatus(status: string) {
+  patchingStatus.value = true
+  patchStatusError.value = ""
+
+  try {
+    await $fetch(`${apiBase}/order/${encodeURIComponent(externalOrderId.value)}/item/${encodeURIComponent(itemId.value)}`, {
+      method: "PATCH",
+      headers: authHeaders.value,
+      body: { status }
+    })
+
+    await refresh()
+  } catch (err: any) {
+    patchStatusError.value = err?.data?.error ?? "Failed to update item status."
+  } finally {
+    patchingStatus.value = false
+  }
+}
+
+function goBackToOrder() {
+  navigateTo(`/order/${encodeURIComponent(externalOrderId.value)}`)
+}
+
+function goToSiblingItem(targetItemId: string | null) {
+  if (!targetItemId) return
+  navigateTo(`/order/${encodeURIComponent(externalOrderId.value)}/item/${encodeURIComponent(targetItemId)}`)
+}
 </script>
 
 <template>
-  <section>
-    <h1>Item {{ itemId }}</h1>
+  <section class="item-page">
+    <div class="item-content">
+      <h1>Item {{ itemId }}</h1>
 
-    <!-- Basic async states: loading, request error, empty response -->
-    <p v-if="pending">Loading...</p>
-    <p v-else-if="error">Failed to load item data.</p>
-    <p v-else-if="!item">Item not found.</p>
+      <p v-if="pending" class="loading">Loading...</p>
+      <p v-else-if="error" class="error">Failed to load item data.</p>
+      <p v-else-if="!item" class="error">Item not found.</p>
 
-    <!-- Render full item details once data is available -->
-    <div v-else>
-      <p><strong>Item ID:</strong> {{ item.item_id }}</p>
-      <p><strong>Item Name:</strong> {{ item.item_name }}</p>
-      <p><strong>Item Type ID:</strong> {{ item.item_type_id }}</p>
-      <p><strong>Item Type Name:</strong> {{ item.item_type_name }}</p>
-      <p><strong>Color ID:</strong> {{ item.color_id }}</p>
-      <p><strong>Color Name:</strong> {{ item.color_name }}</p>
-      <p><strong>Condition:</strong> {{ item.condition }}</p>
-      <p><strong>Lot ID:</strong> {{ item.lot_id }}</p>
-      <p><strong>Price:</strong> {{ item.price }}</p>
-      <p><strong>Remarks:</strong> {{ item.remarks || "N/A" }}</p>
+      <div v-else class="details-wrap">
+        <div class="hero-row">
+          <div class="summary-grid">
+            <div
+              v-for="row in detailRows"
+              :key="row.label"
+              class="summary-row"
+            >
+              <span class="label">{{ row.label }}:</span>
+              <span class="value">{{ row.value }}</span>
+            </div>
+          </div>
+          
+        </div>
 
-      <!-- Manual refetch in case backend data changed -->
-      <button @click="refresh">Refresh</button>
+        <div class="action-grid">
+          <button
+            class="action-btn success"
+            :disabled="patchingStatus"
+            @click="updateItemStatus('Picked')"
+          >
+            Item picked
+          </button>
+          <button
+            class="action-btn"
+            :disabled="patchingStatus"
+            @click="updateItemStatus('NotFound')"
+          >
+            Not found
+          </button>
+          <button
+            class="action-btn"
+            :disabled="patchingStatus"
+            @click="updateItemStatus('NotEnoughItems')"
+          >
+            Not enough items
+          </button>
+          <button
+            class="action-btn"
+            :disabled="patchingStatus"
+            @click="updateItemStatus('WarehouseIssue')"
+          >
+            Warehouse issue
+          </button>
+        </div>
+
+        <button class="refresh-btn" type="button" @click="refresh">
+          Refresh
+        </button>
+
+        <p v-if="patchStatusError" class="error">{{ patchStatusError }}</p>
+
+        <div class="item-nav">
+          <button
+            class="nav-link"
+            type="button"
+            :disabled="!previousItemId"
+            @click="goToSiblingItem(previousItemId)"
+          >
+            <span class="nav-arrow">←</span>
+            <span>Previous</span>
+          </button>
+
+          <button class="order-pill" type="button" @click="goBackToOrder">
+            <span class="order-pill-icon">✪</span>
+            <span>Back to order</span>
+          </button>
+
+          <button
+            class="nav-link nav-link-right"
+            type="button"
+            :disabled="!nextItemId"
+            @click="goToSiblingItem(nextItemId)"
+          >
+            <span>Next</span>
+            <span class="nav-arrow">→</span>
+          </button>
+        </div>
+      </div>
     </div>
   </section>
 </template>
+
+<style scoped>
+.item-page {
+  min-height: 100vh;
+  
+  box-sizing: border-box;
+  background: #f6f6f6;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.item-content {
+  width: 100%;
+  max-width: 1100px;
+}
+
+h1 {
+  margin: 0 0 32px;
+  color: #f58627;
+  font-size: 56px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.loading,
+.error {
+  margin: 24px 0;
+  font-size: 18px;
+}
+
+.error {
+  color: #ff2a22;
+}
+
+.details-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.hero-row {
+  display: grid;
+  grid-template-columns: minmax(320px, 1fr) minmax(260px, 360px);
+  gap: 32px;
+  align-items: start;
+}
+
+.summary-grid {
+  display: grid;
+  gap: 12px;
+}
+
+.summary-row {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 18px;
+  font-size: 15px;
+}
+
+.label {
+  color: #000000;
+  font-weight: 400;
+}
+
+.value {
+  color: #222222;
+  font-weight: 600;
+}
+
+.action-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.action-btn {
+  min-height: 56px;
+  border: 1px solid #bcbcbc;
+  border-radius: 8px;
+  background: #f6f6f6;
+  color: #111111;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.action-btn:hover:not(:disabled) {
+  background: #fbfbfb;
+  border-color: #8c8c8c;
+  transform: translateY(-1px);
+}
+
+.action-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.action-btn.success {
+  border-color: #9dc2a0;
+}
+
+.action-btn.warning {
+  color: #d83a1a;
+  border-color: #e6b1a7;
+}
+
+.item-nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  padding-top: 8px;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: #222222;
+  font-size: 18px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.nav-link-right {
+  justify-self: end;
+}
+
+.nav-link:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.nav-arrow {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.order-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  border: 1px solid #cabfd2;
+  border-radius: 999px;
+  background: transparent;
+  padding: 0 24px;
+  color: #4a4650;
+  font-size: 17px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.order-pill-icon {
+  font-size: 18px;
+}
+
+.refresh-btn {
+  align-self: flex-start;
+  border: none;
+  border-radius: 999px;
+  background: #f58627;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 10px 18px;
+  cursor: pointer;
+}
+
+.ghost-btn{
+  min-height: 42px;
+  border-radius: 999px;
+  padding: 0 18px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ghost-btn {
+  border: 1px solid #cdcdcd;
+  background: transparent;
+  color: #343434;
+}
+
+.refresh-btn {
+  border: none;
+  background: #f58627;
+  color: #ffffff;
+}
+
+.ghost-btn:hover,
+.refresh-btn:hover {
+  filter: brightness(0.97);
+}
+
+@media (max-width: 1500px) {
+  h1 {
+    font-size: 46px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .item-page {
+    padding: 40px 24px;
+  }
+
+  h1 {
+    margin-bottom: 24px;
+    font-size: 36px;
+  }
+
+  .hero-row {
+    grid-template-columns: 1fr;
+  }
+
+  .summary-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+
+  .item-visual {
+    min-height: 220px;
+  }
+
+  .footer-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .item-nav {
+    grid-template-columns: 1fr;
+  }
+
+  .nav-link,
+  .nav-link-right {
+    justify-self: start;
+  }
+}
+</style>
