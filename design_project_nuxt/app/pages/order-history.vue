@@ -1,4 +1,6 @@
 <script setup lang="ts">
+definePageMeta({ middleware: ["auth"] })
+
 type OrderStatus = "Picked" | "InProgress" | "Canceled" | "Assigned" | "Delivering" | "Delivered"
 type OrderPriority = "High" | "Medium" | "Low"
 
@@ -25,8 +27,14 @@ const STATUS_FILTER_OPTIONS: Array<{ value: OrderStatus | "All"; label: string }
 
 const config = useRuntimeConfig()
 const apiBase = import.meta.server ? config.apiBaseInternal : config.public.apiBase
+const { authHeaders } = useAuthSession()
+const authHeaderValue = computed(() => authHeaders.value)
 
-const { data, pending, error } = await useFetch<{ orders: OrderFromApi[] }>(`${apiBase}/api/order`)
+const { data, pending, error } = await useFetch<{ orders: OrderFromApi[] }>(`${apiBase}/api/order`, {
+  headers: authHeaderValue,
+  watch: [authHeaderValue],
+  server: false
+})
 
 const allRows = computed(() => data.value?.orders ?? [])
 const historyRows = computed(() =>
