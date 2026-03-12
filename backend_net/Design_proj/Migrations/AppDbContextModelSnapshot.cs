@@ -28,6 +28,9 @@ namespace Design_proj.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<int>("AvailableQuantity")
+                        .HasColumnType("integer");
+
                     b.Property<int>("ColorId")
                         .HasColumnType("integer");
 
@@ -40,6 +43,12 @@ namespace Design_proj.Migrations
                         .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
+
+                    b.Property<string>("ImagePath")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ItemDescription")
+                        .HasColumnType("text");
 
                     b.Property<string>("ItemName")
                         .IsRequired()
@@ -65,6 +74,9 @@ namespace Design_proj.Migrations
                         .HasColumnType("numeric(10,3)");
 
                     b.Property<string>("Remarks")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Warnings")
                         .HasColumnType("text");
 
                     b.HasKey("ItemId");
