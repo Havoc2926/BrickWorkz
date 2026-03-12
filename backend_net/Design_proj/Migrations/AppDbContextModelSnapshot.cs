@@ -44,9 +44,6 @@ namespace Design_proj.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("character varying(10)");
 
-                    b.Property<string>("ImagePath")
-                        .HasColumnType("text");
-
                     b.Property<string>("ItemDescription")
                         .HasColumnType("text");
 
@@ -77,6 +74,9 @@ namespace Design_proj.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("Warnings")
+                        .HasColumnType("text");
+
+                    b.Property<string>("iamgePath")
                         .HasColumnType("text");
 
                     b.HasKey("ItemId");
