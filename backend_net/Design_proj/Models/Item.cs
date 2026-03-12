@@ -32,6 +32,14 @@ public class Item
 
     [Precision(10, 3)]
     public decimal Price { get; set; }
+    
+    public string? ItemDescription { get; set; }
+    
+    public int AvailableQuantity { get; set; } 
+    
+    public string? Warnings { get; set; }
+    
+    public string? iamgePath { get; set; }
 
     public ICollection<OrderItem> ItemOrders { get; set; } = [];
 }
