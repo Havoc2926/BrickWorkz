@@ -337,6 +337,7 @@ h1 {
   width: 100%;
   overflow-x: auto;
   padding-bottom: 8px;
+  -webkit-overflow-scrolling: touch;
 }
 
 table {
@@ -505,6 +506,53 @@ tbody tr {
   .nav-link,
   .nav-link-right {
     justify-self: start;
+  }
+}
+
+@media (max-width: 900px) {
+  .overview-page {
+    padding: 28px 16px;
+  }
+
+  h1 {
+    font-size: 32px;
+  }
+
+  .summary-grid {
+    gap: 12px;
+  }
+
+  .assign-wrap {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  table {
+    min-width: 600px;
+  }
+}
+
+@media (max-width: 640px) {
+  .overview-page {
+    padding: 22px 12px;
+  }
+
+  h1 {
+    font-size: 26px;
+  }
+
+  tbody td {
+    font-size: 12px;
+    padding: 0 10px;
+  }
+
+  .order-nav {
+    gap: 10px;
+  }
+
+  .order-pill {
+    width: 100%;
+    justify-content: center;
   }
 }
 
