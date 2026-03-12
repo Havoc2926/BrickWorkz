@@ -51,6 +51,23 @@ public class IssueController(IssueService issueService) : ControllerBase
             return NotFound(new { error = ex.Message });
         }
     }
+
+    [HttpGet("/api/items/{itemId}/issues")]
+    public async Task<ActionResult<IEnumerable<object>>> GetIssuesByItem(
+        string itemId,
+        [FromQuery] string? status,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var issues = await issueService.GetIssuesByItemAsync(itemId, status, cancellationToken);
+            return Ok(issues.Select(ToResponse));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
     
     [HttpPost]
     public async Task<ActionResult<object>> CreateIssue(string externalOrderId, [FromBody] CreateIssueRequest request,

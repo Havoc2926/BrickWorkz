@@ -22,6 +22,16 @@ interface OrderFromApi {
   items: OrderItemRef[]
 }
 
+interface IssueRow {
+  id: string
+  external_order_id: string
+  item_id?: string | null
+  description: string
+  status: "Open" | "Resolved" | "InProgress"
+  created_at: string
+  created_by_user_id?: string
+}
+
 const route = useRoute()
 const config = useRuntimeConfig()
 const apiBase = process.server ? config.apiBaseInternal : config.public.apiBase
@@ -48,6 +58,15 @@ const { data: orderData } = await useFetch<OrderFromApi>(
   }
 )
 
+const { data: issuesData, pending: issuesPending, error: issuesError, refresh: refreshIssues } = await useFetch<IssueRow[]>(
+  () => `${apiBase}/api/items/${encodeURIComponent(itemId.value)}/issues`,
+  {
+    headers: authHeaders,
+    watch: [itemId, authHeaders],
+    server: false
+  }
+)
+
 const item = computed(() => data.value ?? null)
 const orderItems = computed(() => orderData.value?.items ?? [])
 const currentItemIndex = computed(() =>
@@ -63,6 +82,13 @@ const nextItemId = computed(() =>
 )
 const patchingStatus = ref(false)
 const patchStatusError = ref("")
+const issueDescription = ref("")
+const creatingIssue = ref(false)
+const issueCreateError = ref("")
+const openIssues = computed(() => (issuesData.value ?? []).filter((issue) => issue.status !== "Resolved"))
+const openIssuesForItem = computed(() =>
+  openIssues.value.filter((issue) => issue.item_id === itemId.value)
+)
 
 const detailRows = computed(() => {
   if (!item.value) return []
@@ -102,6 +128,37 @@ async function updateItemStatus(status: string) {
   } finally {
     patchingStatus.value = false
   }
+}
+
+async function createItemIssue() {
+  if (!issueDescription.value.trim()) {
+    issueCreateError.value = "Description is required."
+    return
+  }
+
+  creatingIssue.value = true
+  issueCreateError.value = ""
+
+  try {
+    await $fetch(`${apiBase}/api/orders/${encodeURIComponent(externalOrderId.value)}/issues`, {
+      method: "POST",
+      headers: authHeaders.value,
+      body: {
+        item_id: itemId.value,
+        description: issueDescription.value.trim()
+      }
+    })
+    issueDescription.value = ""
+    await refreshIssues()
+  } catch (err: any) {
+    issueCreateError.value = err?.data?.error ?? "Failed to create issue."
+  } finally {
+    creatingIssue.value = false
+  }
+}
+
+async function refreshAll() {
+  await Promise.all([refresh(), refreshIssues()])
 }
 
 function goBackToOrder() {
@@ -169,7 +226,46 @@ function goToSiblingItem(targetItemId: string | null) {
           </button>
         </div>
 
-        <button class="refresh-btn" type="button" @click="refresh">
+        <div class="issues-panel">
+          <h2>Open issues</h2>
+          <p v-if="issuesPending" class="loading">Loading issues...</p>
+          <p v-else-if="issuesError" class="error">Failed to load issues.</p>
+          <p v-else-if="openIssuesForItem.length === 0" class="empty">No open issues for this item.</p>
+          <ul v-else class="issues-list">
+            <li v-for="issue in openIssuesForItem" :key="issue.id">
+              <div class="issue-line">
+                <span class="issue-tag">
+                  {{ issue.status === 'InProgress' ? 'In progress' : 'Open' }}
+                </span>
+                <span class="issue-text">{{ issue.description }}</span>
+              </div>
+              <div class="issue-meta">
+                <span>Issue {{ issue.id }}</span>
+                <span>Order {{ issue.external_order_id }}</span>
+                <span v-if="issue.item_id">Item {{ issue.item_id }}</span>
+                <span>{{ new Date(issue.created_at).toLocaleString('en-GB') }}</span>
+              </div>
+            </li>
+          </ul>
+
+          <form class="issue-form" @submit.prevent="createItemIssue">
+            <label class="issue-label" for="item-issue-desc">Add issue</label>
+            <textarea
+              id="item-issue-desc"
+              v-model="issueDescription"
+              rows="3"
+              placeholder="Describe the issue"
+            ></textarea>
+            <div class="issue-actions">
+              <button class="action-btn ghost-btn" type="submit" :disabled="creatingIssue">
+                {{ creatingIssue ? "Creating..." : "Create issue" }}
+              </button>
+              <span v-if="issueCreateError" class="error">{{ issueCreateError }}</span>
+            </div>
+          </form>
+        </div>
+
+        <button class="refresh-btn" type="button" @click="refreshAll">
           Refresh
         </button>
 
@@ -402,6 +498,97 @@ h1 {
 .ghost-btn:hover,
 .refresh-btn:hover {
   filter: brightness(0.97);
+}
+
+.issues-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 20px;
+  border: 1px solid #e1e1e1;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.issues-panel h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #222222;
+}
+
+.issues-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+
+.issue-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.issue-tag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ffe9da;
+  color: #c05621;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.issue-text {
+  color: #222222;
+}
+
+.issue-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: #666666;
+  margin-top: 4px;
+}
+
+.issue-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.issue-label {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #666666;
+}
+
+.issue-form textarea {
+  width: 100%;
+  border: 1px solid #dcdcdc;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.issue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.empty {
+  color: #666666;
+  font-size: 14px;
 }
 
 @media (max-width: 1500px) {

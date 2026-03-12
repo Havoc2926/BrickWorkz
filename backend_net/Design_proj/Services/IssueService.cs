@@ -51,6 +51,26 @@ public class IssueService(AppDbContext dbContext)
 
         return await query.ToListAsync(cancellationToken);
     }
+
+    public async Task<List<Issue>> GetIssuesByItemAsync(
+        string itemId,
+        string? status,
+        CancellationToken cancellationToken)
+    {
+        var query = dbContext.Issues
+            .AsNoTracking()
+            .Where(i => i.ItemId == itemId)
+            .OrderByDescending(i => i.CreatedAt)
+            .AsQueryable();
+
+        var parsedStatus = ParseStatusFilter(status);
+        if (parsedStatus.HasValue)
+        {
+            query = query.Where(i => i.Status == parsedStatus.Value);
+        }
+
+        return await query.ToListAsync(cancellationToken);
+    }
     
     public async Task<Issue> CreateIssueAsync(string externalOrderId, string createdByUserId,
         CreateIssueRequest request, CancellationToken cancellationToken)
