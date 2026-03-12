@@ -856,4 +856,53 @@ textarea:focus-visible {
     position: static;
   }
 }
+
+@media (max-width: 720px) {
+  .modal-overlay {
+    padding: 12px;
+  }
+
+  .modal-header h2 {
+    font-size: 22px;
+  }
+
+  .readonly-row {
+    grid-template-columns: 1fr;
+  }
+
+  .inventory-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .inventory-search {
+    width: 100%;
+  }
+
+  .inventory-table {
+    min-width: 520px;
+  }
+
+  .modal-actions {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 560px) {
+  .modal-panel {
+    padding: 12px;
+  }
+
+  .card {
+    padding: 12px;
+  }
+
+  .priority-row {
+    flex-wrap: wrap;
+  }
+
+  .inventory-table {
+    min-width: 460px;
+  }
+}
 </style>

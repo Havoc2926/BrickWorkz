@@ -337,4 +337,99 @@ function logout() {
     font-size: 14px;
   }
 }
+
+@media (max-width: 900px) {
+  .app-root {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .app-root.sidebar-collapsed .sidebar {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .sidebar-header {
+    padding: 16px;
+    align-items: center;
+  }
+
+  .collapse-btn {
+    display: none;
+  }
+
+  .sidebar-nav {
+    flex-direction: row;
+    gap: 8px;
+    padding: 10px 12px 14px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .nav-item {
+    flex: 0 0 auto;
+    padding: 8px 12px;
+    font-size: 13px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .nav-item.active {
+    background: rgba(255, 255, 255, 0.18);
+  }
+
+  .sidebar-collapsed .nav-label {
+    display: inline;
+  }
+
+  .sidebar-collapsed .nav-item {
+    justify-content: flex-start;
+    padding: 8px 12px;
+  }
+
+  .sidebar-footer {
+    padding: 12px 16px 16px;
+  }
+
+  .user-avatar {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .user-name {
+    font-size: 14px;
+  }
+
+  .main-content {
+    overflow-x: hidden;
+  }
+
+  .top-bar {
+    padding: 12px 16px 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .logo-main {
+    font-size: 16px;
+  }
+
+  .logo-sub {
+    font-size: 10px;
+  }
+
+  .nav-item {
+    font-size: 12px;
+  }
+
+  .sidebar-footer {
+    display: none;
+  }
+}
 </style>

@@ -158,4 +158,19 @@ const emit = defineEmits<{
     margin-left: 0;
   }
 }
+
+@media (max-width: 600px) {
+  .toolbar {
+    gap: 12px;
+  }
+
+  .filter-btn {
+    font-size: 14px;
+  }
+
+  .add-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
 </style>

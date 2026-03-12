@@ -108,13 +108,13 @@ function toggleFilters() {
               class="clickable-row"
               @click="handleRowClick(row.external_order_id)"
             >
-              <td>{{ row.external_order_id }}</td>
-              <td>{{ row.priority }}</td>
-              <td>{{ row.status }}</td>
-              <td class="picker">{{ row.picker_name || "Unassigned" }}</td>
-              <td class="numeric">{{ row.items?.length ?? 0 }}</td>
-              <td class="numeric">0</td>
-              <td class="notes">
+              <td data-label="Order ID">{{ row.external_order_id }}</td>
+              <td data-label="Priority">{{ row.priority }}</td>
+              <td data-label="Order status">{{ row.status }}</td>
+              <td data-label="Assigned picker" class="picker">{{ row.picker_name || "Unassigned" }}</td>
+              <td data-label="Number of items" class="numeric">{{ row.items?.length ?? 0 }}</td>
+              <td data-label="Items with issue" class="numeric">0</td>
+              <td data-label="Notes" class="notes">
                 <span class="service-tag">{{ row.service }}</span>
               </td>
             </tr>
@@ -187,6 +187,7 @@ h1 {
   width: 100%;
   overflow-x: auto;
   padding-bottom: 8px;
+  -webkit-overflow-scrolling: touch;
 }
 
 table {
@@ -260,6 +261,85 @@ tbody td {
 
   .notes {
     padding-left: 12px;
+  }
+}
+
+@media (max-width: 900px) {
+  .history-page {
+    padding: 28px 16px;
+  }
+
+  h1 {
+    font-size: 26px;
+  }
+
+  .history-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .status-filter select {
+    width: 100%;
+  }
+
+  table {
+    min-width: 0;
+  }
+
+  thead {
+    display: none;
+  }
+
+  table,
+  tbody,
+  tr,
+  td {
+    display: block;
+    width: 100%;
+  }
+
+  tbody tr {
+    margin-bottom: 14px;
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 10px 20px rgba(19, 32, 64, 0.08);
+  }
+
+  tbody td {
+    height: auto;
+    padding: 12px 14px;
+    text-align: left;
+    border-bottom: 1px solid #eef1f7;
+  }
+
+  tbody td:last-child {
+    border-bottom: 0;
+  }
+
+  tbody td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #7b88a3;
+    margin-bottom: 6px;
+    font-weight: 700;
+  }
+}
+
+@media (max-width: 640px) {
+  .history-page {
+    padding: 22px 12px;
+  }
+
+  tbody td {
+    font-size: 13px;
+    padding: 10px 12px;
+  }
+
+  table {
+    min-width: 0;
   }
 }
 </style>

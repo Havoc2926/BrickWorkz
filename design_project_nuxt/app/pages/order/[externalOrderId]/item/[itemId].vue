@@ -209,7 +209,7 @@ function goToSiblingItem(targetItemId: string | null) {
 <style scoped>
 .item-page {
   min-height: 100vh;
-  
+  padding: 48px 56px;
   box-sizing: border-box;
   background: #f6f6f6;
   font-family: Arial, Helvetica, sans-serif;
@@ -445,6 +445,44 @@ h1 {
   .nav-link,
   .nav-link-right {
     justify-self: start;
+  }
+}
+
+@media (max-width: 900px) {
+  .item-page {
+    padding: 28px 16px;
+  }
+
+  h1 {
+    font-size: 32px;
+  }
+
+  .summary-row {
+    font-size: 14px;
+  }
+
+  .action-btn {
+    min-height: 48px;
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  .item-page {
+    padding: 22px 12px;
+  }
+
+  h1 {
+    font-size: 26px;
+    margin-bottom: 20px;
+  }
+
+  .item-nav {
+    grid-template-columns: 1fr;
+  }
+
+  .order-pill {
+    width: 100%;
   }
 }
 </style>
