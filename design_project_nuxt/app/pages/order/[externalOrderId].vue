@@ -355,7 +355,6 @@ watch(items, (nextItems) => {
           </div>
 
           <button class="refresh-btn" @click="refreshAll">Refresh</button>
-          <button class="refresh-btn" @click="refresh">Refresh</button>
 
           <div class="order-nav">
             <button
