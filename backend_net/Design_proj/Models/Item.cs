@@ -39,7 +39,7 @@ public class Item
     
     public string? Warnings { get; set; }
     
-    public string? iamgePath { get; set; }
+    public string? ImagePath { get; set; }
 
     public ICollection<OrderItem> ItemOrders { get; set; } = [];
 }
