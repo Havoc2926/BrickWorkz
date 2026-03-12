@@ -76,7 +76,7 @@ function logout() {
 
       <div class="sidebar-footer">
         <div class="user-avatar" aria-hidden="true" />
-        <span class="user-name">Anna Smith</span>
+        <span class="user-name">Ana Smith</span>
       </div>
     </aside>
 
@@ -97,6 +97,7 @@ function logout() {
 }
 
 .sidebar {
+  --sidebar-width: 260px;
   width: 260px;
   min-width: 260px;
   background: #27426b;
@@ -105,9 +106,12 @@ function logout() {
   flex-direction: column;
   flex-shrink: 0;
   transition: width 0.2s, min-width 0.2s;
+  padding-bottom: 96px;
+  box-sizing: border-box;
 }
 
 .app-root.sidebar-collapsed .sidebar {
+  --sidebar-width: 72px;
   width: 72px;
   min-width: 72px;
 }
@@ -226,11 +230,19 @@ function logout() {
 }
 
 .sidebar-footer {
-  padding: 24px 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  width: calc(var(--sidebar-width) - 40px);
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #27426b;
+  box-shadow: 0 12px 24px rgba(10, 22, 44, 0.3);
   display: flex;
   align-items: center;
   gap: 10px;
+  z-index: 2;
 }
 
 .logout-btn {
@@ -346,6 +358,7 @@ function logout() {
   .sidebar {
     width: 100%;
     min-width: 0;
+    padding-bottom: 0;
   }
 
   .app-root.sidebar-collapsed .sidebar {
@@ -392,6 +405,11 @@ function logout() {
   }
 
   .sidebar-footer {
+    position: static;
+    width: auto;
+    border-radius: 0;
+    box-shadow: none;
+    border: none;
     padding: 12px 16px 16px;
   }
 

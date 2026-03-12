@@ -151,4 +151,29 @@ button:disabled {
   color: #2e7d32;
   margin: 0;
 }
+
+@media (max-width: 900px) {
+  .register-page {
+    padding: 20px;
+    box-sizing: border-box;
+  }
+
+  .register-card {
+    width: min(420px, 100%);
+    text-align: center;
+    justify-items: center;
+    padding: 20px;
+  }
+
+  .register-card label {
+    width: 100%;
+    text-align: left;
+  }
+
+  .register-card input,
+  .register-card select,
+  .register-card button {
+    width: 100%;
+  }
+}
 </style>
