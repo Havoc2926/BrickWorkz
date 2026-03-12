@@ -298,6 +298,18 @@ public class OrderService(AppDbContext dbContext)
 
         orderItem.Status = request.Status.Trim();
 
+        var orderItems = await dbContext.OrderItems
+            .Where(oi => oi.ExternalOrderId == externalOrderId)
+            .ToListAsync(cancellationToken);
+
+        var allPicked = orderItems.Count > 0 && orderItems.All(oi =>
+            oi.Status.Equals(nameof(OrderStatus.Picked), StringComparison.OrdinalIgnoreCase));
+
+        if (allPicked)
+        {
+            orderItem.Order.Status = OrderStatus.Picked;
+        }
+
         await dbContext.SaveChangesAsync(cancellationToken);
         return orderItem;
     }
