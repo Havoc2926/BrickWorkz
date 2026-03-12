@@ -21,6 +21,14 @@ interface OrderFromApi {
   items: OrderItemFromApi[]
 }
 
+interface OrderListItemFromApi {
+  external_order_id: string
+}
+
+interface OrdersResponseFromApi {
+  orders: OrderListItemFromApi[]
+}
+
 const route = useRoute()
 const config = useRuntimeConfig()
 const apiBase = process.server ? config.apiBaseInternal : config.public.apiBase
@@ -41,8 +49,29 @@ const { data, pending, error, refresh } = await useFetch<OrderFromApi>(
     }
 )
 
+const { data: ordersData } = await useFetch<OrdersResponseFromApi>(
+  `${apiBase}/api/order`,
+  {
+    headers: authHeaderValue,
+    watch: [authHeaderValue],
+    server: false
+  }
+)
+
 const order = computed(() => data.value ?? null)
 const items = computed(() => data.value?.items ?? [])
+const orderList = computed(() => ordersData.value?.orders ?? [])
+const currentOrderIndex = computed(() =>
+  orderList.value.findIndex((row) => row.external_order_id === externalOrderId.value)
+)
+const previousOrderId = computed(() =>
+  currentOrderIndex.value > 0 ? orderList.value[currentOrderIndex.value - 1]?.external_order_id ?? null : null
+)
+const nextOrderId = computed(() =>
+  currentOrderIndex.value >= 0 && currentOrderIndex.value < orderList.value.length - 1
+    ? orderList.value[currentOrderIndex.value + 1]?.external_order_id ?? null
+    : null
+)
 const totalQuantity = computed(() =>
     items.value.reduce((sum: number, item: { quantity?: number }) => sum + (item.quantity ?? 0), 0)
 )
@@ -96,6 +125,15 @@ function itemUrl(itemId: string) {
 
 function goToItem(itemId: string) {
   navigateTo(itemUrl(itemId))
+}
+
+function goBackToOverview() {
+  navigateTo("/overview")
+}
+
+function goToSiblingOrder(targetOrderId: string | null) {
+  if (!targetOrderId) return
+  navigateTo(`/order/${encodeURIComponent(targetOrderId)}`)
 }
 
 async function assignToSelf() {
@@ -182,6 +220,33 @@ async function assignToSelf() {
           </div>
 
           <button class="refresh-btn" @click="refresh">Refresh</button>
+
+          <div class="order-nav">
+            <button
+              class="nav-link"
+              type="button"
+              :disabled="!previousOrderId"
+              @click="goToSiblingOrder(previousOrderId)"
+            >
+              <span class="nav-arrow">←</span>
+              <span>Previous</span>
+            </button>
+
+            <button class="order-pill" type="button" @click="goBackToOverview">
+              <span class="order-pill-icon">✪</span>
+              <span>Back to overview</span>
+            </button>
+
+            <button
+              class="nav-link nav-link-right"
+              type="button"
+              :disabled="!nextOrderId"
+              @click="goToSiblingOrder(nextOrderId)"
+            >
+              <span>Next</span>
+              <span class="nav-arrow">→</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -349,6 +414,61 @@ tbody tr {
   filter: brightness(0.96);
 }
 
+.order-nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  padding-top: 8px;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: #222222;
+  font-size: 18px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.nav-link-right {
+  justify-self: end;
+}
+
+.nav-link:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.nav-arrow {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.order-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  border: 1px solid #cabfd2;
+  border-radius: 999px;
+  background: transparent;
+  padding: 0 24px;
+  color: #4a4650;
+  font-size: 17px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.order-pill-icon {
+  font-size: 18px;
+}
+
 @media (max-width: 1500px) {
   h1 {
     font-size: 46px;
@@ -376,6 +496,15 @@ tbody tr {
   tbody td {
     font-size: 12px;
     padding: 0 10px;
+  }
+
+  .order-nav {
+    grid-template-columns: 1fr;
+  }
+
+  .nav-link,
+  .nav-link-right {
+    justify-self: start;
   }
 }
 
