@@ -1,5 +1,7 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 definePageMeta({ layout: false })
+
+import logoUrl from "~/assets/brickworkz_logo.png"
 
 const config = useRuntimeConfig()
 const apiBase = import.meta.server ? config.apiBaseInternal : config.public.apiBase
@@ -52,103 +54,60 @@ async function submitRegister() {
 
 <template>
   <section class="register-page">
-    <form class="register-card" @submit.prevent="submitRegister">
-      <h1>Create user</h1>
+    <div class="register-card">
+      <div class="register-left">
+        <div class="logo-row">
+          <img class="brand-logo" :src="logoUrl" alt="Brickworkz logo" />
+          <div class="brand-block">
+            <span class="brand-name">unbrickable</span>
+            <span class="brand-tagline">bricks with care</span>
+          </div>
+        </div>
+      </div>
 
-      <label>
-        First name
-        <input v-model="form.first_name" type="text" required autocomplete="given-name" />
-      </label>
+      <form class="register-right" @submit.prevent="submitRegister">
+        <div class="form-heading">
+          <h1>Create user</h1>
+        </div>
 
-      <label>
-        Last name
-        <input v-model="form.last_name" type="text" required autocomplete="family-name" />
-      </label>
+        <label class="field">
+          First name
+          <input v-model="form.first_name" type="text" required autocomplete="given-name" />
+        </label>
 
-      <label>
-        Email
-        <input v-model="form.email" type="email" required autocomplete="email" />
-      </label>
+        <label class="field">
+          Last name
+          <input v-model="form.last_name" type="text" required autocomplete="family-name" />
+        </label>
 
-      <label>
-        Password
-        <input v-model="form.password" type="password" minlength="8" required autocomplete="new-password" />
-      </label>
+        <label class="field">
+          Email
+          <input v-model="form.email" type="email" required autocomplete="email" />
+        </label>
 
-      <label>
-        Role
-        <select v-model="form.role">
-          <option value="Admin">Admin</option>
-          <option value="Picker">Picker</option>
-          <option value="Expediter">Expediter</option>
-        </select>
-      </label>
+        <label class="field">
+          Password
+          <input v-model="form.password" type="password" minlength="8" required autocomplete="new-password" />
+        </label>
 
-      <p v-if="errorMessage" class="error">{{ errorMessage }}</p>
-      <p v-if="successMessage" class="success">{{ successMessage }}</p>
+        <label class="field">
+          Role
+          <select v-model="form.role">
+            <option value="Admin">Admin</option>
+            <option value="Picker">Picker</option>
+            <option value="Expediter">Expediter</option>
+          </select>
+        </label>
 
-      <button type="submit" :disabled="loading">
-        {{ loading ? "Creating..." : "Create user" }}
-      </button>
-    </form>
+        <p v-if="errorMessage" class="error">{{ errorMessage }}</p>
+        <p v-if="successMessage" class="success">{{ successMessage }}</p>
+
+        <button type="submit" :disabled="loading">
+          {{ loading ? "Creating..." : "Create user" }}
+        </button>
+      </form>
+    </div>
   </section>
 </template>
 
-<style scoped>
-.register-page {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  background: #f6f6f6;
-  font-family: Arial, Helvetica, sans-serif;
-}
-
-.register-card {
-  width: min(460px, 92vw);
-  background: #fff;
-  border-radius: 12px;
-  padding: 24px;
-  display: grid;
-  gap: 14px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
-}
-
-label {
-  display: grid;
-  gap: 6px;
-  font-size: 14px;
-}
-
-input,
-select {
-  height: 40px;
-  border: 1px solid #cfd4dc;
-  border-radius: 8px;
-  padding: 0 10px;
-}
-
-button {
-  height: 42px;
-  border: 0;
-  border-radius: 8px;
-  background: #27426b;
-  color: #fff;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.65;
-  cursor: not-allowed;
-}
-
-.error {
-  color: #c62828;
-  margin: 0;
-}
-
-.success {
-  color: #2e7d32;
-  margin: 0;
-}
-</style>
+<style scoped src="~/assets/register.css"></style>

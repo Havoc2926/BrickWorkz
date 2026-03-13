@@ -43,24 +43,28 @@ async function submitLogin(){
 
 <template>
   <section class="login-page">
-    <div class="login-shell">
+    <div class="login-card">
       <div class="login-left">
-        <img class="brand-logo" :src="logoUrl" alt="Brickworkz logo" />
-        <div class="brand-block">
-          <span class="brand-name">unbrickable</span>
-          <span class="brand-tagline">bricks with care</span>
+        <div class="logo-row">
+          <img class="brand-logo" :src="logoUrl" alt="Brickworkz logo" />
+          <div class="brand-block">
+            <span class="brand-name">unbrickable</span>
+            <span class="brand-tagline">bricks with care</span>
+          </div>
         </div>
       </div>
 
-      <form class="login-card" @submit.prevent="submitLogin">
-        <h1>Log in</h1>
+      <form class="login-right" @submit.prevent="submitLogin">
+        <div class="form-heading">
+          <h1>Log in</h1>
+        </div>
 
-        <label>
+        <label class="field">
           Email
           <input v-model="form.email" type="email" required autocomplete="email" />
         </label>
 
-        <label>
+        <label class="field">
           Password
           <input v-model="form.password" type="password" required autocomplete="current-password" />
         </label>

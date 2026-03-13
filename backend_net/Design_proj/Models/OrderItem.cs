@@ -12,7 +12,7 @@ public class OrderItem
 
     public int Quantity { get; set; }
 
-    [MaxLength(10)]
+    [MaxLength(10)] //edittt
     public string Status { get; set; } = string.Empty;
 
     public Order Order { get; set; } = null!;

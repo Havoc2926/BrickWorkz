@@ -16,6 +16,13 @@ interface OrderFromApi {
   items: { item_id: string; item_name: string; quantity: number; status: string }[]
 }
 
+interface IssueRow {
+  id: string
+  external_order_id: string
+  item_id: string | null
+  status: string
+}
+
 interface PickerFromApi {
   id: string
   name: string
@@ -100,6 +107,7 @@ const pickerOptions = ref<PickerFromApi[]>([])
 const pickerError = ref("")
 const rowUpdating = ref<Record<string, boolean>>({})
 const rowErrors = ref<Record<string, string>>({})
+const issueCounts = ref<Record<string, number>>({})
 
 const openOrderCount = computed(() =>
   rows.value.filter((row) => row.status !== "Delivered" && row.status !== "Canceled").length
@@ -119,13 +127,7 @@ const pickerLabel = computed(() => {
   return pickerOptions.value.find((picker) => picker.id === selectedPickerId.value)?.name ?? "All pickers"
 })
 
-const itemsWithIssueCount = (row: OrderFromApi) => {
-  const items = row.items ?? []
-  return items.filter((item) => {
-    const status = item.status?.toLowerCase() ?? ""
-    return status.includes("issue") || status.includes("problem") || status.includes("missing")
-  }).length
-}
+const itemsWithIssueCount = (row: OrderFromApi) => issueCounts.value[row.external_order_id] ?? 0
 
 const matchesItemRange = (count: number) => {
   const range = ITEM_RANGE_OPTIONS.find((option) => option.value === itemRange.value)
@@ -325,6 +327,33 @@ async function loadPickers() {
   }
 }
 
+async function loadIssueCounts(orderList: OrderFromApi[]) {
+  if (!token.value) {
+    issueCounts.value = {}
+    return
+  }
+
+  const nextCounts: Record<string, number> = {}
+
+  await Promise.all(orderList.map(async (order) => {
+    try {
+      const orderIssues = await $fetch<IssueRow[]>(
+        `${apiBase}/api/orders/${encodeURIComponent(order.external_order_id)}/issues`,
+        { headers: authHeaders.value }
+      )
+      const openOrInProgress = (orderIssues ?? []).filter((issue) => {
+        const status = issue.status?.toLowerCase() ?? ""
+        return status === "open" || status === "inprogress"
+      })
+      nextCounts[order.external_order_id] = openOrInProgress.length
+    } catch {
+      nextCounts[order.external_order_id] = 0
+    }
+  }))
+
+  issueCounts.value = nextCounts
+}
+
 function setRowUpdating(orderId: string, value: boolean) {
   rowUpdating.value = {
     ...rowUpdating.value,
@@ -395,6 +424,10 @@ watch([canAssignPicker, token], async () => {
   await loadPickers()
 }, { immediate: true })
 
+watch([rows, token], async ([currentRows]) => {
+  await loadIssueCounts(currentRows)
+}, { immediate: true })
+
 watch(filteredRows, () => {
   if (currentPage.value > pageCount.value) {
     currentPage.value = pageCount.value
@@ -436,7 +469,7 @@ onMounted(() => {
         </div>
 
         <button class="add-order" type="button" @click="openCreateOrderModal">
-          + Add order
+          + Create order
         </button>
       </div>
 
@@ -558,7 +591,7 @@ onMounted(() => {
         </div>
 
         <div class="filter-group">
-          <span class="filter-label">Items with issue</span>
+          <span class="filter-label">Issues</span>
           <div class="dropdown" :class="{ open: openDropdown === 'issue' }">
             <button class="dropdown-trigger" type="button" @click.stop="toggleDropdown('issue')">
               {{ ISSUE_FILTER_OPTIONS.find((option) => option.value === issueFilter)?.label ?? "All" }}
@@ -610,7 +643,7 @@ onMounted(() => {
               <th>Order status</th>
               <th>Assigned picker</th>
               <th>Number of items</th>
-              <th>Items with issue</th>
+              <th>Issues</th>
               <th>Notes</th>
             </tr>
           </thead>

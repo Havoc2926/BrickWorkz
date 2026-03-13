@@ -21,6 +21,16 @@ interface OrderFromApi {
   items: OrderItemFromApi[]
 }
 
+interface IssueRow {
+  id: string
+  external_order_id: string
+  item_id?: string | null
+  description: string
+  status: "Open" | "Resolved" | "InProgress"
+  created_at: string
+  created_by_user_id?: string
+}
+
 interface OrderListItemFromApi {
   external_order_id: string
 }
@@ -42,6 +52,15 @@ const assignError = ref("")
 
 const { data, pending, error, refresh } = await useFetch<OrderFromApi>(
     () => `${apiBase}/api/order/${encodeURIComponent(externalOrderId.value)}`,
+    {
+      headers: authHeaderValue,
+      watch: [externalOrderId, authHeaderValue],
+      server: false
+    }
+)
+
+const { data: issuesData, pending: issuesPending, error: issuesError, refresh: refreshIssues } = await useFetch<IssueRow[]>(
+    () => `${apiBase}/api/orders/${encodeURIComponent(externalOrderId.value)}/issues`,
     {
       headers: authHeaderValue,
       watch: [externalOrderId, authHeaderValue],
@@ -75,6 +94,8 @@ const nextOrderId = computed(() =>
 const totalQuantity = computed(() =>
     items.value.reduce((sum: number, item: { quantity?: number }) => sum + (item.quantity ?? 0), 0)
 )
+const openIssues = computed(() => (issuesData.value ?? []).filter((issue) => issue.status !== "Resolved"))
+const openIssueItems = computed(() => new Set(openIssues.value.filter((issue) => issue.item_id).map((issue) => issue.item_id as string)))
 
 const canSelfAssign = computed(() => {
   const roleValue = role.value?.toLowerCase()
@@ -100,6 +121,10 @@ const STATUS_OPTIONS: Array<{ value: string; label: string }> = [
 
 const patchingStatus = ref(false)
 const patchStatusError = ref("")
+const issueDescription = ref("")
+const creatingIssue = ref(false)
+const issueCreateError = ref("")
+const itemIssueMap = ref<Record<string, boolean>>({})
 
 async function onStatusChanged(event: Event) {
   const value = (event.target as HTMLSelectElement).value
@@ -125,6 +150,10 @@ function itemUrl(itemId: string) {
 
 function goToItem(itemId: string) {
   navigateTo(itemUrl(itemId))
+}
+
+function itemHasOpenIssue(itemId: string) {
+  return itemIssueMap.value[itemId] ?? false
 }
 
 function goBackToOverview() {
@@ -155,6 +184,63 @@ async function assignToSelf() {
     assigningToSelf.value = false
   }
 }
+
+async function createOrderIssue() {
+  if (!issueDescription.value.trim()) {
+    issueCreateError.value = "Description is required."
+    return
+  }
+
+  creatingIssue.value = true
+  issueCreateError.value = ""
+
+  try {
+    await $fetch(`${apiBase}/api/orders/${encodeURIComponent(externalOrderId.value)}/issues`, {
+      method: "POST",
+      headers: authHeaders.value,
+      body: {
+        description: issueDescription.value.trim()
+      }
+    })
+    issueDescription.value = ""
+    await refreshIssues()
+  } catch (err: any) {
+    issueCreateError.value = err?.data?.error ?? "Failed to create issue."
+  } finally {
+    creatingIssue.value = false
+  }
+}
+
+async function refreshAll() {
+  await Promise.all([refresh(), refreshIssues()])
+}
+
+async function refreshItemIssueMap(currentItems: OrderItemFromApi[]) {
+  if (!currentItems.length) {
+    itemIssueMap.value = {}
+    return
+  }
+
+  try {
+    const results = await Promise.all(
+      currentItems.map(async (item) => {
+        const issues = await $fetch<IssueRow[]>(
+          `${apiBase}/api/orders/${encodeURIComponent(item.item_id)}/issues`,
+          { headers: authHeaders.value }
+        )
+        const hasOpen = issues.some((issue) => issue.status !== "Resolved")
+        return [item.item_id, hasOpen] as const
+      })
+    )
+    itemIssueMap.value = Object.fromEntries(results)
+  } catch {
+    itemIssueMap.value = {}
+  }
+}
+
+watch(items, (nextItems) => {
+  void refreshItemIssueMap(nextItems)
+}, { immediate: true })
 </script>
 
 <template>
@@ -211,7 +297,18 @@ async function assignToSelf() {
                   class="clickable-row"
                   @click="goToItem(item.item_id)"
               >
-                <td>{{ item.item_name }}</td>
+                <td>
+                  <span class="item-name">
+                    <span
+                      v-if="itemHasOpenIssue(item.item_id)"
+                      class="issue-warning"
+                      title="Open issue on this item"
+                    >
+                      !
+                    </span>
+                    {{ item.item_name }}
+                  </span>
+                </td>
                 <td>{{ item.color_name }}</td>
                 <td class="numeric">{{ item.quantity }} pcs.</td>
               </tr>
@@ -219,7 +316,45 @@ async function assignToSelf() {
             </table>
           </div>
 
-          <button class="refresh-btn" @click="refresh">Refresh</button>
+          <div class="issues-panel">
+            <h2>Open issues</h2>
+            <p v-if="issuesPending" class="loading">Loading issues...</p>
+            <p v-else-if="issuesError" class="error">Failed to load issues.</p>
+            <p v-else-if="openIssues.length === 0" class="empty">No open issues.</p>
+            <ul v-else class="issues-list">
+              <li v-for="issue in openIssues" :key="issue.id">
+                <div class="issue-line">
+                  <span class="issue-tag">
+                    {{ issue.status === "InProgress" ? "In progress" : "Open" }}
+                  </span>
+                  <span class="issue-text">{{ issue.description }}</span>
+                </div>
+                <div class="issue-meta">
+                  <span>Issue {{ issue.id }}</span>
+                  <span v-if="issue.item_id">Item {{ issue.item_id }}</span>
+                  <span>{{ new Date(issue.created_at).toLocaleString("en-GB") }}</span>
+                </div>
+              </li>
+            </ul>
+
+            <form class="issue-form" @submit.prevent="createOrderIssue">
+              <label class="issue-label" for="order-issue-desc">Add issue</label>
+              <textarea
+                id="order-issue-desc"
+                v-model="issueDescription"
+                rows="3"
+                placeholder="Describe the issue"
+              ></textarea>
+              <div class="issue-actions">
+                <button class="assign-btn" type="submit" :disabled="creatingIssue">
+                  {{ creatingIssue ? "Creating..." : "Create issue" }}
+                </button>
+                <span v-if="issueCreateError" class="error">{{ issueCreateError }}</span>
+              </div>
+            </form>
+          </div>
+
+          <button class="refresh-btn" @click="refreshAll">Refresh</button>
 
           <div class="order-nav">
             <button
@@ -412,6 +547,116 @@ tbody tr {
 
 .refresh-btn:hover {
   filter: brightness(0.96);
+}
+
+.item-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.issue-warning {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid #d83a1a;
+  color: #d83a1a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.issues-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 20px;
+  border: 1px solid #e1e1e1;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.issues-panel h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #222222;
+}
+
+.issues-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+
+.issue-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.issue-tag {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ffe9da;
+  color: #c05621;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.issue-text {
+  color: #222222;
+}
+
+.issue-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: #666666;
+  margin-top: 4px;
+}
+
+.issue-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.issue-label {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #666666;
+}
+
+.issue-form textarea {
+  width: 100%;
+  border: 1px solid #dcdcdc;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.issue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.empty {
+  color: #666666;
+  font-size: 14px;
 }
 
 .order-nav {

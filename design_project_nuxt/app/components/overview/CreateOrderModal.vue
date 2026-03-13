@@ -6,6 +6,11 @@ interface InventoryItem {
   price: number
 }
 
+interface PickerFromApi {
+  id: string
+  name: string
+}
+
 const props = defineProps<{
   modelValue: boolean
 }>()
@@ -20,13 +25,14 @@ let previousFocused: HTMLElement | null = null
 const config = useRuntimeConfig()
 const apiBase = import.meta.server ? config.apiBaseInternal : config.public.apiBase
 const { authHeaders } = useAuthSession()
-
+const pickerError = ref("")
 const inventory = ref<InventoryItem[]>([])
 const isLoadingItems = ref(false)
 const isSubmitting = ref(false)
+
 const formError = ref('')
 
-const pickerOptions = ['Anna', 'John', 'Maria']
+const pickerOptions = ref<PickerFromApi[]>([])
 const searchQuery = ref('')
 const priority = ref<'high' | 'medium' | 'low'>('medium')
 const assignedPicker = ref('')
@@ -64,6 +70,10 @@ const totalAmount = computed(() =>
 
 const canCreateOrder = computed(() =>
   Boolean(assignedPicker.value) && numberOfItems.value > 0 && !isSubmitting.value
+)
+
+const assignedPickerName = computed(() =>
+  pickerOptions.value.find((picker) => picker.id === assignedPicker.value)?.name ?? ''
 )
 
 function closeModal() {
@@ -147,6 +157,21 @@ async function loadInventory() {
   }
 }
 
+async function loadPickers() {
+  pickerError.value = ''
+
+  try {
+    const response = await $fetch<{ pickers: PickerFromApi[] }>(`${apiBase}/api/order/pickers`, {
+      headers: authHeaders.value
+    })
+    pickerOptions.value = response.pickers ?? []
+  } catch (error) {
+    console.error(error)
+    pickerError.value = 'Failed to load picker list.'
+    pickerOptions.value = []
+  }
+}
+
 function generateExternalOrderId() {
   const now = new Date()
   const stamp = now.toISOString().replace(/[-:T.Z]/g, '').slice(0, 14)
@@ -169,12 +194,13 @@ async function submitCreateOrder() {
         external_order_id: generateExternalOrderId(),
         service: 'offline',
         order_date: orderDate,
-        customer: assignedPicker.value.trim(),
+        customer: assignedPickerName.value.trim(),
         priority: priority.value,
         subtotal: Number(totalAmount.value.toFixed(3)),
         grand_total: Number(totalAmount.value.toFixed(3)),
         payment: 0,
         currency: 'EUR',
+        picker_id: assignedPicker.value || null,
         line_items: selectedItems.value.map(item => ({
           item_id: item.id,
           quantity: item.quantity,
@@ -244,7 +270,7 @@ watch(
       previousFocused = document.activeElement as HTMLElement | null
       document.body.style.overflow = 'hidden'
       document.addEventListener('keydown', handleKeydown)
-      await loadInventory()
+      await Promise.all([loadInventory(), loadPickers()])
       await nextTick()
       getFocusableElements()[0]?.focus()
     } else {
@@ -319,8 +345,9 @@ onUnmounted(() => {
                 <label class="label" for="assigned-picker">Customer / assigned picker</label>
                 <select id="assigned-picker" v-model="assignedPicker" class="input">
                   <option value="">Select customer</option>
-                  <option v-for="picker in pickerOptions" :key="picker" :value="picker">{{ picker }}</option>
+                  <option v-for="picker in pickerOptions" :key="picker.id" :value="picker.id">{{ picker.name }}</option>
                 </select>
+                <p v-if="pickerError" class="field-error">{{ pickerError }}</p>
               </div>
 
               <div class="field-group">
@@ -552,6 +579,12 @@ onUnmounted(() => {
 
 .field-group {
   margin-bottom: 12px;
+}
+
+.field-error {
+  margin: 6px 0 0;
+  color: #cc3030;
+  font-size: 12px;
 }
 
 .label {

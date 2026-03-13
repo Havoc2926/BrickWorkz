@@ -2,6 +2,7 @@
 const route = useRoute()
 const sidebarCollapsed = ref(false)
 const userRole = ref<string | null>(null)
+const userFirstName = ref<string | null>(null)
 
 onMounted(() => {
   try {
@@ -9,9 +10,11 @@ onMounted(() => {
     if (raw) {
       const parsed = JSON.parse(raw)
       userRole.value = parsed?.role ?? null
+      userFirstName.value = parsed?.first_name ?? parsed?.firstName ?? null
     }
   } catch {
     userRole.value = null
+    userFirstName.value = null
   }
 })
 
@@ -54,17 +57,17 @@ function logout() {
           </svg>
           <span class="nav-label">Orders overview</span>
         </NuxtLink>
-        <NuxtLink to="/order-history" class="nav-item" style="color:#ffffff;text-decoration:none;" :class="{ active: route.path === '/order-history' }">
+<!--        <NuxtLink to="/order-history" class="nav-item" style="color:#ffffff;text-decoration:none;" :class="{ active: route.path === '/order-history' }">-->
+<!--          <svg class="nav-icon nav-icon-star" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">-->
+<!--            <path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.6-6.3 4.6 2.3-7-6-4.6h7.6L12 2z" stroke="#ffffff" stroke-width="1.5" fill="none" stroke-linejoin="round" />-->
+<!--          </svg>-->
+<!--          <span class="nav-label">Order history</span>-->
+<!--        </NuxtLink>-->
+        <NuxtLink to="/issues" class="nav-item" style="color:#ffffff;text-decoration:none;" :class="{ active: route.path === '/issues' }">
           <svg class="nav-icon nav-icon-star" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.6-6.3 4.6 2.3-7-6-4.6h7.6L12 2z" stroke="#ffffff" stroke-width="1.5" fill="none" stroke-linejoin="round" />
           </svg>
-          <span class="nav-label">Order history</span>
-        </NuxtLink>
-        <NuxtLink to="/my-orders" class="nav-item" style="color:#ffffff;text-decoration:none;" :class="{ active: route.path === '/my-orders' }">
-          <svg class="nav-icon nav-icon-star" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 2l2.4 7.4h7.6l-6 4.6 2.3 7-6.3-4.6-6.3 4.6 2.3-7-6-4.6h7.6L12 2z" stroke="#ffffff" stroke-width="1.5" fill="none" stroke-linejoin="round" />
-          </svg>
-          <span class="nav-label">My orders</span>
+          <span class="nav-label">Issues</span>
         </NuxtLink>
         <NuxtLink v-if="isAdmin" to="/register" class="nav-item" style="color:#ffffff;text-decoration:none;" :class="{ active: route.path === '/register' }">
           <svg class="nav-icon nav-icon-star" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
@@ -76,7 +79,7 @@ function logout() {
 
       <div class="sidebar-footer">
         <div class="user-avatar" aria-hidden="true" />
-        <span class="user-name">Anna Smith</span>
+        <span class="user-name">{{ userFirstName || "User" }}</span>
       </div>
     </aside>
 
@@ -239,8 +242,8 @@ function logout() {
   padding: 0 12px;
   border: 1px solid rgba(255, 255, 255, 0.5);
   border-radius: 6px;
-  background: transparent;
-  color: #fff;
+  background: #27426b;
+  color: #fff; 
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -296,12 +299,13 @@ function logout() {
 
 .main-content .logout-btn {
   border-color: rgba(39, 66, 107, 0.5);
-  color: #27426b;
+  color: #fff;
 }
 
 .main-content .logout-btn:hover {
-  background: rgba(39, 66, 107, 0.08);
+  background: #f58627;
   border-color: #27426b;
+  color: #fff;
 }
 
 
