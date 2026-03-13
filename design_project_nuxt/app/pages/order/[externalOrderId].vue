@@ -225,7 +225,7 @@ async function refreshItemIssueMap(currentItems: OrderItemFromApi[]) {
     const results = await Promise.all(
       currentItems.map(async (item) => {
         const issues = await $fetch<IssueRow[]>(
-          `${apiBase}/api/items/${encodeURIComponent(item.item_id)}/issues`,
+          `${apiBase}/api/orders/${encodeURIComponent(item.item_id)}/issues`,
           { headers: authHeaders.value }
         )
         const hasOpen = issues.some((issue) => issue.status !== "Resolved")
